@@ -1,0 +1,82 @@
+import { useState } from "react";
+import type { Holding } from "../calc/portfolio";
+import { parseNumber } from "../calc/number";
+import { firstOversold, inOrder } from "../calc/position";
+import { patchUser, type State } from "../data/store";
+import type { Tx } from "../types";
+import { go } from "./App";
+import { cash, count, day, direction, moment, pct, signedCash, signedPct } from "./format";
+
+const describe = (t: Tx, c: Holding["instrument"]["currency"]): string => ({
+  buy: `Bought ${count(t.qty)} at ${cash(t.price, c)}`, sell: `Sold ${count(t.qty)} at ${cash(t.price, c)}`,
+  dividend: `Dividend ${cash(t.price, c)}`, fee: `Fee ${cash(t.fee)}`, split: `Split, ${count(t.qty)} for 1`,
+})[t.type];
+
+export function HoldingPage({ h, state, today }: { h: Holding; state: State; today: string }) {
+  const [asking, setAsking] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [price, setPrice] = useState("");
+  const i = h.instrument;
+  const txs = inOrder(state.user.txs.filter((t) => t.instrumentId === i.id)).reverse();
+
+  const remove = (id: string) => {
+    const left = state.user.txs.filter((t) => t.id !== id);
+    if (firstOversold(left)) return setError("A later sale needs these shares. Delete that sale first.");
+    patchUser((u) => ({ ...u, txs: left }));
+    setAsking(null);
+    if (txs.length === 1) go("");
+  };
+  const savePrice = () => {
+    const value = parseNumber(price);
+    if (!value) return setError("Enter a price above 0, for example 12.50.");
+    patchUser((u) => ({ ...u, manual: { ...u.manual, [i.id]: { value, currency: i.currency, asOf: today, source: "Entered by you" } } }));
+    setPrice(""); setError("");
+  };
+
+  return (
+    <>
+      <a className="back" href="#/">Portfolio</a>
+      <h1>{i.name}</h1>
+      <p className="lead"><span translate="no">{i.id}</span>, {i.kind === "etf" ? "ETF" : "stock"}</p>
+      {h.qty > 0 && <>
+        <p className="value">{cash(h.value)}</p>
+        <p className={`gain ${direction(h.unrealized)}`}>{signedCash(h.unrealized)} <span>({signedPct(h.gainPct)})</span></p>
+      </>}
+      {h.flags.length > 0 && <p className="notice">{h.flags.map((f) => f[0]!.toUpperCase() + f.slice(1)).join(", ")}</p>}
+      <dl className="lines">
+        {h.qty > 0 && <>
+          <div><dt>Shares</dt><dd>{count(h.qty)}</dd></div>
+          <div><dt>Price{h.price && <span className="small"> {moment(h.price.asOf)}, {h.price.source}</span>}</dt><dd>{cash(h.price?.value ?? null, i.currency)}</dd></div>
+          <div><dt>Average price paid</dt><dd>{cash(h.avgPrice, i.currency)}</dd></div>
+          <div><dt>Cost, with fees</dt><dd>{cash(h.cost)}</dd></div>
+          {i.currency === "USD" && <div><dt>Part of the gain from the dollar</dt><dd className={direction(h.fxEffect)}>{signedCash(h.fxEffect)}</dd></div>}
+          <div><dt>Share of your portfolio</dt><dd>{pct(h.weight)}</dd></div>
+        </>}
+        <div><dt>Gain on what you sold</dt><dd className={direction(h.realized)}>{signedCash(h.realized)}</dd></div>
+        <div><dt>Dividends</dt><dd>{cash(h.dividends)}</dd></div>
+      </dl>
+      <div className="actions"><a className="button" href={`#/add/${encodeURIComponent(i.id)}`}>Add transaction</a></div>
+      <section>
+        <h2>Transactions</h2>
+        <p className="error" role="alert">{error}</p>
+        <ul className="plain">{txs.map((t) => (
+          <li key={t.id}>
+            <span>{describe(t, i.currency)}<br /><span className="small">{day(t.date)}{t.type !== "fee" && t.fee > 0 && `, fee ${cash(t.fee)}`}</span></span>
+            {asking === t.id
+              ? <span className="actions" style={{ marginTop: 0 }}><button type="button" className="danger" onClick={() => remove(t.id)}>Delete</button>
+                <button type="button" onClick={() => setAsking(null)}>Keep</button></span>
+              : <button type="button" className="text" onClick={() => { setAsking(t.id); setError(""); }} aria-label={`Delete: ${describe(t, i.currency)}`}>Delete…</button>}
+          </li>))}</ul>
+      </section>
+      {h.qty > 0 && <section>
+        <h2>Enter a price yourself</h2>
+        <p className="small">Only needed when no price loads. A newer price replaces it.</p>
+        <form onSubmit={(e) => { e.preventDefault(); savePrice(); }}>
+          <label>Price per share in {i.currency}
+            <input name="manual-price" inputMode="decimal" autoComplete="off" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
+          <button>Save price</button>
+        </form>
+      </section>}
+    </>
+  );
+}
