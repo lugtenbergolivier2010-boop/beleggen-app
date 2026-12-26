@@ -31,7 +31,7 @@ When a source fails, the last stored price stays with its date. A holding withou
 
 ## Look
 
-The screens borrow from banknotes: `Engraving.tsx` draws a currency sign with fine lines only, each holding is a note in its own colour whose height follows its share, and `Coins.tsx` shows the portfolio as a pile. Everything stands still when the phone asks for reduced motion.
+The screens borrow from banknotes: `Engraving.tsx` draws a currency sign with fine lines only, each holding is a note in its own colour whose height follows its share, and `Coins.tsx` shows the portfolio as a pile. `Deck.tsx` puts the pages of a screen side by side; charts, notes and coins follow its position while swiping. Everything stands still when the phone asks for reduced motion.
 
 ## Layout
 

@@ -3,6 +3,8 @@ import { parseUserData } from "../data/backup";
 import { refresh } from "../data/live";
 import { set, type State } from "../data/store";
 import type { UserData } from "../types";
+import { Deck } from "./Deck";
+import { Disclaimer } from "./Home";
 import { NoteHead } from "./NoteHead";
 
 async function saveBackup(user: UserData, today: string): Promise<string> {
@@ -36,11 +38,13 @@ export function Settings({ state, today }: { state: State; today: string }) {
   };
   return (
     <div className="soft" style={{ "--note": "#35D0C6" } as CSSProperties}>
-      <NoteHead color="#35D0C6" glyph="$" height={220} beside>
+      <Deck id="settings" mark="$" names={["Price keys", "Backup"]} head={<>
+      <NoteHead color="#35D0C6" glyph="$" height={184} beside>
         <h1>Settings</h1>
         <p>Price keys and your backup</p>
       </NoteHead>
-      <p role="status" className={said ? "notice" : ""}>{said}</p>
+      <p role="status" className={said ? "notice said" : ""}>{said}</p></>}>
+      <>
       <section className="panel">
         <h2>Price keys</h2>
         <p className="small">Free accounts at both sites give you a key. Keys stay on this phone and are sent only to the site they belong to. They are not in your backup.</p>
@@ -52,6 +56,9 @@ export function Settings({ state, today }: { state: State; today: string }) {
           <button className="primary">Save keys</button>
         </form>
       </section>
+      <Disclaimer />
+      </>
+      <>
       <section className="panel">
         <h2>Backup</h2>
         <p className="small">Your transactions exist only on this phone. Save a backup after each purchase, for example in iCloud Drive.</p>
@@ -68,6 +75,8 @@ export function Settings({ state, today }: { state: State; today: string }) {
             <button type="button" onClick={() => setIncoming(null)}>Keep current</button>
           </div></div>}
       </section>
+      </>
+      </Deck>
     </div>
   );
 }

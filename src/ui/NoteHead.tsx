@@ -8,8 +8,8 @@ export function NoteHead({ color, glyph, height, className = "", beat, beside, c
   return (
     <header className={`noteHead ${className}`} style={{ background: color, minHeight: height }}>
       {beside
-        ? <Engraving alive beat={beat} glyph={glyph} inks={[{ color: "#000", share: 1 }]} height={height} size={height * 0.98} x={0.77} gap={5.5} fade="left" />
-        : <Engraving alive glyph={glyph} inks={[{ color: "#000", share: 1 }]} height={height * 0.7} size={height * 0.6} y={0.44} fade="bottom" />}
+        ? <Engraving alive beat={beat} glyph={glyph} inks={[{ color: "#000", share: 1 }]} height={height} size={0.98} x={0.77} gap={4.6} fade="left" />
+        : <Engraving alive glyph={glyph} inks={[{ color: "#000", share: 1 }]} height={height * 0.7} size={0.86} y={0.45} fade="bottom" />}
       {children}
     </header>
   );

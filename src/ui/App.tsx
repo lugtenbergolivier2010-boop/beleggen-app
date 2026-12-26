@@ -19,7 +19,7 @@ export function App() {
   const [path, setPath] = useState(here);
   useEffect(() => startLive(), []);
   useEffect(() => {
-    const f = () => { setPath(here()); scrollTo(0, 0); };
+    const f = () => { setPath(here()); };
     addEventListener("hashchange", f);
     return () => removeEventListener("hashchange", f);
   }, []);
@@ -31,14 +31,13 @@ export function App() {
 
   return (
     <>
-      <main>
+      <main className={page === "add" ? "bare" : undefined}>
         {state.saveFailed && <p className="notice bad" role="alert">Your last change could not be saved on this phone. Save a backup in Settings now.</p>}
         {page === "add" ? <Entry key={arg} state={state} instrumentId={arg} today={today} />
           : page === "holding" && h ? <HoldingPage h={h} state={state} today={today} />
           : page === "compare" ? <Compare state={state} today={today} />
           : page === "settings" ? <Settings state={state} today={today} />
           : <Home p={p} state={state} today={today} />}
-        <footer>For personal use. Not investment advice. Investing carries risk and you may lose your capital.</footer>
       </main>
       {page !== "add" && <nav aria-label="Main">
         {TABS.map(([to, mark, name]) => {

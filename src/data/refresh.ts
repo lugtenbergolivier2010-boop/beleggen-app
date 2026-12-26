@@ -60,14 +60,15 @@ export async function refreshDaily(user: UserData, m: MarketData, keys: Keys, to
   // A year of rates at least, so the form can fill one in for an older purchase.
   const ratesFrom = [from, addDays(today, -365)].sort()[0]!;
 
-  if (m.fetched.ECB !== done) {
+  const rates = async () => {
+    if (m.fetched.ECB === done) return;
     try {
-      const rates = await usdPerEur(since(m.usdPerEur, ratesFrom));
-      patch((x) => ({ ...x, usdPerEur: { ...x.usdPerEur, ...rates }, fetched: { ...x.fetched, ECB: done } }));
+      const got = await usdPerEur(since(m.usdPerEur, ratesFrom));
+      patch((x) => ({ ...x, usdPerEur: { ...x.usdPerEur, ...got }, fetched: { ...x.fetched, ECB: done } }));
     } catch (e) { problems.add(message(e)); }
-  }
-  if (!keys.twelve) return [...problems];
-  for (const code of due(user, m, today)) {
+  };
+  const waiting = rates(); // slow at times, so the closes do not wait for it
+  for (const code of keys.twelve ? due(user, m, today) : []) {
     const ticker = code.slice(0, -".US".length);
     try {
       const got = await closes(ticker, since(m.history[code], from), keys.twelve);
@@ -79,5 +80,6 @@ export async function refreshDaily(user: UserData, m: MarketData, keys: Keys, to
       patch((x) => ({ ...x, fetched: { ...x.fetched, [code]: done } })); // the answer will be the same all day
     }
   }
+  await waiting;
   return [...problems];
 }

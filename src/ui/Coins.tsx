@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { coinCounts, coinWorth, stepCoins, type Coin } from "../calc/coins";
 import type { Holding } from "../calc/portfolio";
 import { cash } from "./format";
-import { still } from "./motion";
+import { DeckContext, still } from "./motion";
 import { sign } from "./notes";
 
-const H = 400;
 type Tilt = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<string> };
 
 function paint(g: CanvasRenderingContext2D, c: Coin) {
@@ -38,17 +37,18 @@ export function Coins({ open, colors }: { open: Holding[]; colors: Record<string
   const key = priced.map((h, i) => `${h.instrument.id}:${counts[i]}`).join();
   const gravity = useRef({ x: 0, y: 1 });
   const wake = useRef(() => {});
+  const deck = useContext(DeckContext);
   const [tilt, setTilt] = useState<"off" | "on" | "refused">("off");
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return; // no prices yet, so no coins
-    const g = el.getContext("2d")!, w = el.clientWidth;
+    const g = el.getContext("2d")!, w = el.clientWidth, H = el.clientHeight;
     const dpr = Math.min(3, devicePixelRatio);
     el.width = w * dpr; el.height = H * dpr;
     g.scale(dpr, dpr);
     const n = counts.reduce((a, b) => a + b, 0);
-    const r = Math.min(40, Math.sqrt((w * H * 0.5) / Math.max(n, 1) / Math.PI));
+    const r = Math.min(46, Math.sqrt((w * H * 0.46) / Math.max(n, 1) / Math.PI));
     const coins: Coin[] = priced.flatMap((h, i) => Array.from({ length: counts[i]! }, () => ({
       x: 0, y: 0, vx: 0, vy: 0, r, angle: 0, color: colors[h.instrument.id]!, mark: sign[h.instrument.currency] })));
     // Mixed and spread by a fixed rule, so the same portfolio falls the same way.
@@ -76,6 +76,12 @@ export function Coins({ open, colors }: { open: Holding[]; colors: Record<string
     };
     const go = () => { quiet = 0; if (!frame && seen) { before = performance.now(); frame = requestAnimationFrame(step); } };
     wake.current = go;
+    // The page moves under the coins, so they stay behind and roll.
+    const leave = still() ? undefined : deck?.listen((_, moved) => {
+      if (!seen) return;
+      for (const c of coins) c.vx = Math.max(-1500, Math.min(1500, c.vx + moved * w * 5));
+      go();
+    });
 
     const at = (e: PointerEvent) => { const b = el.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top, t: e.timeStamp }; };
     const down = (e: PointerEvent) => {
@@ -100,19 +106,19 @@ export function Coins({ open, colors }: { open: Holding[]; colors: Record<string
     const grab = (e: TouchEvent) => { if (held) e.preventDefault(); };
 
     if (still()) { for (let i = 0; i < 900; i++) run(0.016); coins.forEach((c) => { c.vx = c.vy = 0; }); }
-    const watch = new IntersectionObserver(([e]) => { seen = e!.isIntersecting; if (seen && !still()) go(); else { cancelAnimationFrame(frame); frame = 0; } }, { threshold: 0.35 });
+    const watch = new IntersectionObserver(([e]) => { seen = e!.isIntersecting; if (seen && !still()) go(); else { cancelAnimationFrame(frame); frame = 0; } }, { threshold: 0.45 });
     void document.fonts.load('800 40px "Archivo Variable"', "€$").catch(() => []).then(() => { show(); watch.observe(el); });
     el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move);
     el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
     el.addEventListener("touchstart", grab, { passive: false }); el.addEventListener("touchmove", grab, { passive: false });
     return () => {
-      cancelAnimationFrame(frame); watch.disconnect(); wake.current = () => {};
+      cancelAnimationFrame(frame); leave?.(); watch.disconnect(); wake.current = () => {};
       el.removeEventListener("pointerdown", down); el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
       el.removeEventListener("touchstart", grab); el.removeEventListener("touchmove", grab);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, deck]);
 
   useEffect(() => {
     if (tilt !== "on") return;
@@ -131,15 +137,15 @@ export function Coins({ open, colors }: { open: Holding[]; colors: Record<string
   };
   if (counts.every((n) => n === 0)) return null;
   return (
-    <section>
+    <>
       <h2>Your money in coins</h2>
       <p className="lead">Each coin is about {cash(worth).replace(".00", "")}. Pick one up and throw it.</p>
-      <canvas ref={ref} className="coins" style={{ height: H }} role="img"
+      <canvas ref={ref} className="coins" role="img"
         aria-label={priced.map((h, i) => `${counts[i]} coins of ${h.instrument.ticker}`).join(", ")} />
       {"DeviceOrientationEvent" in window && matchMedia("(pointer: coarse)").matches && !still() &&
         <div className="actions"><button type="button" onClick={() => void (tilt === "on" ? setTilt("off") : askTilt())}>
           {tilt === "on" ? "Stop tilting" : "Tilt your phone to roll them"}</button>
           {tilt === "refused" && <p className="small">Your phone did not allow motion. Close the app and try again to be asked once more.</p>}</div>}
-    </section>
+    </>
   );
 }

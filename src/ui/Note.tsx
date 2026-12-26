@@ -2,26 +2,29 @@ import { useRef } from "react";
 import type { Holding } from "../calc/portfolio";
 import { Engraving } from "./Engraving";
 import { cash, count, moment, pct, sentence, signedCash, signedPct } from "./format";
-import { useEnter } from "./motion";
+import { useArrive } from "./motion";
 import { sign } from "./notes";
 
 const SMALL = 132, EXTRA = 150;
 
 /** A holding as a banknote. The larger its share, the taller the note. */
-export function Note({ h, color }: { h: Holding; color: string }) {
+export function Note({ h, color, index }: { h: Holding; color: string; index: number }) {
   const i = h.instrument;
   const height = Math.round(SMALL + EXTRA * (h.weight ?? 0));
   const ref = useRef<HTMLLIElement>(null);
-  // Hinged at its top edge, the note falls flat while it is scrolled into view.
-  useEnter(ref, 0.42, (p) => {
-    const up = (1 - p) ** 1.6;
-    ref.current!.style.setProperty("--turn", `${-74 * up}deg`);
-    ref.current!.style.setProperty("--shade", String(0.62 * up));
+  // Dealt like banknotes on a table: each next one arrives a little later.
+  useArrive((p) => {
+    const mine = Math.min(1, Math.max(0, p * 1.5 - 0.14 * Math.min(index, 3)));
+    const left = (1 - mine) ** 1.5, el = ref.current!;
+    el.style.setProperty("--slide", `${left * 74}%`);
+    el.style.setProperty("--spin", `${left * (index % 2 ? -17 : 13)}deg`);
+    el.style.setProperty("--turn", `${left * -58}deg`);
+    el.style.setProperty("--shade", String(left * 0.5));
   });
   return (
     <li ref={ref}>
       <a className="note" href={`#/holding/${encodeURIComponent(i.id)}`} style={{ background: color, minHeight: height }}>
-        <Engraving glyph={sign[i.currency]} inks={[{ color: "#000", share: 1 }]} height={height} size={height * 1.12} x={0.8} gap={5} fade="left" />
+        <Engraving glyph={sign[i.currency]} inks={[{ color: "#000", share: 1 }]} height={height} size={1} x={0.8} gap={4.4} fade="left" />
         <span className="who"><b translate="no">{i.ticker}</b><span>{i.name}</span></span>
         <span className="worth">
           <b>{cash(h.value)}</b>

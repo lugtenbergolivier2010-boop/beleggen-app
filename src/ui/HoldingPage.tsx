@@ -5,6 +5,7 @@ import { firstOversold, inOrder } from "../calc/position";
 import { patchUser, type State } from "../data/store";
 import type { Tx } from "../types";
 import { go } from "./App";
+import { Deck } from "./Deck";
 import { NoteHead } from "./NoteHead";
 import { Big } from "./Big";
 import { noteColor, sign } from "./notes";
@@ -37,8 +38,9 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
   };
 
   return (
-    <>
-      <NoteHead color={noteColor(state.user, i.id)} glyph={sign[i.currency]} height={470}>
+    <Deck id={`holding ${i.id}`} mark={sign[i.currency]} names={h.qty > 0 ? ["The note", "Transactions", "Price"] : ["The note", "Transactions"]}>
+      <>
+      <NoteHead color={noteColor(state.user, i.id)} glyph={sign[i.currency]} height={400}>
         <a className="back" href="#/">Portfolio</a>
         <h1>{i.name}</h1>
         <p><span translate="no">{i.id}</span>, {i.kind === "etf" ? "ETF" : "stock"}</p>
@@ -61,7 +63,8 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
         <div><dt>Dividends</dt><dd>{cash(h.dividends)}</dd></div>
       </dl>
       <div className="actions"><a className="button" href={`#/add/${encodeURIComponent(i.id)}`}>Add transaction</a></div>
-      <section>
+      </>
+      <>
         <h2>Transactions</h2>
         <p className="error" role="alert">{error}</p>
         <ul className="plain">{txs.map((t) => (
@@ -72,8 +75,8 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
                 <button type="button" onClick={() => setAsking(null)}>Keep</button></span>
               : <button type="button" className="text" onClick={() => { setAsking(t.id); setError(""); }} aria-label={`Delete: ${describe(t, i.currency)}`}>Delete…</button>}
           </li>))}</ul>
-      </section>
-      {h.qty > 0 && <section className="soft" style={{ "--note": noteColor(state.user, i.id) } as CSSProperties}><div className="panel">
+      </>
+      {h.qty > 0 && <div className="soft" style={{ "--note": noteColor(state.user, i.id) } as CSSProperties}><div className="panel">
         <h2>Enter today’s price</h2>
         <p className="small">{i.market === "US" ? "Only needed when no price loads." : "There is no free price source for this exchange. Copy the price from your broker, once a month is enough."}</p>
         <form onSubmit={(e) => { e.preventDefault(); savePrice(); }}>
@@ -81,7 +84,7 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
             <input name="manual-price" inputMode="decimal" autoComplete="off" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
           <button className="primary">Save price</button>
         </form>
-      </div></section>}
-    </>
+      </div></div>}
+    </Deck>
   );
 }

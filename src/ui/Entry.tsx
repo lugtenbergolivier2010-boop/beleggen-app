@@ -6,6 +6,7 @@ import { SourceError, usQuote } from "../data/sources";
 import { patchUser, type State } from "../data/store";
 import type { TxType } from "../types";
 import { go } from "./App";
+import { Deck } from "./Deck";
 import { NoteHead } from "./NoteHead";
 import { cash, count, rate } from "./format";
 import { noteColor, sign } from "./notes";
@@ -32,6 +33,8 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
   const [shown, setShown] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
+  const [goTo, setGoTo] = useState<{ page: number }>();
+  const opened = useRef(Date.now()); // each visit starts at the first page
 
   const usd = currencyOf(d.market) === "USD";
   const ecb = usd ? valueOn(state.market.usdPerEur, d.date) : null;
@@ -43,7 +46,9 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
 
   const fail = (errors: Errors) => {
     setShown(errors);
-    form.current?.querySelector<HTMLElement>(`[name=${Object.keys(errors)[0]}]`)?.focus();
+    const name = Object.keys(errors)[0]!;
+    setGoTo({ page: name === "ticker" ? 0 : 1 });
+    form.current?.querySelector<HTMLElement>(`[name=${name}]`)?.focus({ preventScroll: true });
   };
   const save = async () => {
     if (Object.keys(now.errors).length > 0) return fail(now.errors);
@@ -75,13 +80,15 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
 
   return (
     <div className="soft" style={{ "--note": color } as CSSProperties}>
-      <NoteHead className="blank" color={color} glyph={usd ? "$" : "€"} height={250} beside beat={`${now.instrument.ticker} ${total} ${d.type}`}>
+      <form ref={form} noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <Deck id={`entry ${opened.current}`} mark={usd ? "$" : "€"} names={["What", "How much"]} go={goTo} head={
+      <NoteHead className="blank" color={color} glyph={usd ? "$" : "€"} height={196} beside beat={`${now.instrument.ticker} ${total} ${d.type}`}>
         <a className="back" href={known ? `#/holding/${encodeURIComponent(known.id)}` : "#/"}>Cancel</a>
         <h1>{now.instrument.ticker || "New note"}</h1>
         <p aria-live="polite">{d.type === "split" ? "Changes your shares, not your money" : <><b className="paid">{total === null ? `${sign.EUR} …` : cash(total)}</b>
           {d.type === "sell" || d.type === "dividend" ? "received" : "paid"}{needsQty(d.type) && now.tx.qty > 0 && now.tx.price > 0 && ` for ${count(now.tx.qty)} × ${cash(now.tx.price, now.instrument.currency)}`}</>}</p>
-      </NoteHead>
-      <form ref={form} noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      </NoteHead>}>
+        <>
         <div className="panel">
           <Pick name="type" label="What happened" options={TYPES} value={d.type} onChange={change("type")} />
           {!known && <Pick name="market" label="Where it trades" options={MARKETS} value={d.market} onChange={change("market")} />}
@@ -94,6 +101,9 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
           </div>
           {!existing && <Pick name="kind" label="Kind" options={KINDS} value={d.kind} onChange={change("kind")} />}
         </div>}
+          <button type="button" className="primary" onClick={() => setGoTo({ page: 1 })}>Next</button>
+        </>
+        <>
         <div className="panel">
           {needsQty(d.type) && field("qty", d.type === "split" ? "New shares for each old one" : "How many shares", undefined, { ...number, placeholder: "0.5…" }, "×")}
           {needsPrice(d.type) && field("price", d.type === "dividend" ? `Amount received, ${money}` : `Price per share, ${money}`, d.type === "dividend" ? "After tax, as your broker shows it" : undefined, { ...number, placeholder: "0.00…" }, usd ? "$" : "€")}
@@ -102,6 +112,8 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
           {field("date", "Date", undefined, { type: "date", max: today })}
         </div>
         <button className="primary" disabled={busy}>{busy ? "Checking ticker…" : `Save ${{ buy: "purchase", sell: "sale", dividend: "dividend", split: "split", fee: "fee" }[d.type]}`}</button>
+        </>
+      </Deck>
       </form>
     </div>
   );
