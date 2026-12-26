@@ -41,7 +41,9 @@ export function Coins({ open, colors }: { open: Holding[]; colors: Record<string
   const [tilt, setTilt] = useState<"off" | "on" | "refused">("off");
 
   useEffect(() => {
-    const el = ref.current!, g = el.getContext("2d")!, w = el.clientWidth;
+    const el = ref.current;
+    if (!el) return; // no prices yet, so no coins
+    const g = el.getContext("2d")!, w = el.clientWidth;
     const dpr = Math.min(3, devicePixelRatio);
     el.width = w * dpr; el.height = H * dpr;
     g.scale(dpr, dpr);
