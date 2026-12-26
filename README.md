@@ -15,10 +15,11 @@ A small app for an iPhone home screen that follows one person's stocks and ETFs 
 | What | Source | How often |
 | --- | --- | --- |
 | US-listed prices | Finnhub, free key | on opening, and every minute while the app is visible and New York is open |
-| Daily closes, all listings, and the world fund | EODHD, free key, 20 requests a day, 1 year back | once a day per ticker, only days not stored yet |
+| Daily closes of US listings and the world fund | Twelve Data, free key, 8 requests a minute | once a day per ticker, from the last stored day |
+| Amsterdam and Xetra | entered by hand, starting with the price paid | when you like |
 | Dollars per euro | European Central Bank | once a day |
 
-When a source fails, the last stored price stays with its date. A holding without a price is left out of the total and named above it. A price can be entered by hand.
+When a source fails, the last stored price stays with its date. A holding without a price is left out of the total and named above it. EODHD does list European exchanges, but its answers cannot be read by a web page (no CORS header), so it is not used.
 
 ## Assumptions
 

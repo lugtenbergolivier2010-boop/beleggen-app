@@ -3,7 +3,7 @@ import type { Keys, MarketData, UserData } from "../types";
 import { parseUserData } from "./backup";
 
 const noUser = (): UserData => ({ version: 1, instruments: {}, txs: [], manual: {} });
-const noMarket = (): MarketData => ({ quotes: {}, history: {}, fetched: {}, usdPerEur: {}, calls: { day: "", n: 0 } });
+const noMarket = (): MarketData => ({ quotes: {}, history: {}, fetched: {}, usdPerEur: {} });
 
 export interface State { user: UserData; market: MarketData; keys: Keys; problems: string[]; busy: boolean; saveFailed: boolean }
 
@@ -21,7 +21,7 @@ function read<T>(name: string, fallback: T, parse: (s: string) => T): T {
 let state: State = {
   user: read(NAMES.user, noUser(), parseUserData),
   market: read(NAMES.market, noMarket(), (s) => ({ ...noMarket(), ...JSON.parse(s) as MarketData })),
-  keys: read(NAMES.keys, { finnhub: "", eodhd: "" }, (s) => JSON.parse(s) as Keys),
+  keys: read(NAMES.keys, { finnhub: "", twelve: "" }, (s) => JSON.parse(s) as Keys),
   problems: [], busy: false, saveFailed: false,
 };
 

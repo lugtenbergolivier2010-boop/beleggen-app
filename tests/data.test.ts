@@ -12,7 +12,7 @@ const answer = (f: (url: string) => [number, unknown]) => {
   vi.stubGlobal("fetch", async (url: string) => { urls.push(url); const [s, b] = f(url); return new Response(typeof b === "string" ? b : JSON.stringify(b), { status: s }); });
   return urls;
 };
-const keys = { finnhub: "f", eodhd: "e" };
+const keys = { finnhub: "f", twelve: "t" };
 const ecb = "KEY,TIME_PERIOD,OBS_VALUE\nX,2027-01-07,1.1\nX,2027-01-08,\n";
 
 describe("sources", () => {
@@ -31,27 +31,41 @@ describe("sources", () => {
     expect(await refreshQuotes(user([tx({ instrumentId: usd.id })]), keys, patch)).toEqual(["AAA: Finnhub does not know this ticker."]);
     expect(patch).not.toHaveBeenCalled();
   });
-  it("requests each history once a day and only what is new", async () => {
-    const urls = answer((u) => u.includes("ecb") ? [200, ecb] : [200, [{ date: "2027-01-08", close: 61 }]]);
-    let m: MarketData = market({ history: { [eur.id]: { "2027-01-07": 60 } } });
-    const go = () => refreshDaily(user([tx({})]), m, keys, "2027-01-09", (f) => { m = f(m); });
+  const bars = (values: object[], currency = "USD") => ({ meta: { currency }, values });
+  const own = user([tx({ instrumentId: usd.id, date: "2027-01-07" })]);
+
+  it("requests each history once a day, from the last stored day", async () => {
+    const urls = answer((u) => u.includes("ecb") ? [200, ecb] : [200, bars([{ datetime: "2027-01-08", close: "61.5" }])]);
+    let m: MarketData = market({ history: { [usd.id]: { "2027-01-04": 59, "2027-01-08": 60 } } });
+    const go = (u = own) => refreshDaily(u, m, keys, "2027-01-09", (f) => { m = f(m); });
     expect(await go()).toEqual([]);
     expect(urls).toHaveLength(3);
-    expect(urls[1]).toContain("from=2027-01-08");
-    expect(m.history[eur.id]).toEqual({ "2027-01-07": 60, "2027-01-08": 61 });
+    expect(urls[1]).toContain("start_date=2027-01-08");
+    expect(m.history[usd.id]).toEqual({ "2027-01-04": 59, "2027-01-08": 61.5 });
     await go();
     expect(urls).toHaveLength(3);
+    // An older purchase needs older prices, on the same day.
+    await go(user([...own.txs, tx({ instrumentId: usd.id, date: "2026-06-01" })]));
+    expect(urls.at(-2)).toContain("start_date=2026-05-25");
   });
-  it("stays within 20 requests, own holdings before the world fund", () => {
-    const u = user([tx({}), tx({ instrumentId: usd.id })]);
-    expect(due(u, market({ fetched: { [eur.id]: "2027-01-07" } }), "2027-01-08")).toEqual([usd.id, eur.id, BENCHMARK]);
-    expect(due(u, market({ calls: { day: "2027-01-08", n: 19 } }), "2027-01-08")).toHaveLength(1);
-    expect(due(u, market({ calls: { day: "2027-01-08", n: 20 } }), "2027-01-08")).toEqual([]);
+  it("does not mark a series as read when the limit is reached", async () => {
+    answer((u) => u.includes("ecb") ? [200, ecb] : [429, {}]);
+    let m = market();
+    expect(await refreshDaily(own, m, keys, "2027-01-09", (f) => { m = f(m); })).toHaveLength(1);
+    expect(Object.keys(m.fetched)).toEqual(["ECB"]);
   });
+  it("refuses a series in another currency", async () => {
+    answer((u) => u.includes("ecb") ? [200, ecb] : [200, bars([{ datetime: "2027-01-08", close: "61" }], "CAD")]);
+    let m = market();
+    await refreshDaily(own, m, keys, "2027-01-09", (f) => { m = f(m); });
+    expect(m.history).toEqual({});
+  });
+  it("asks only for US listings, own holdings before the world fund", () =>
+    expect(due(user([tx({}), tx({ instrumentId: usd.id })]), market(), "2027-01-08")).toEqual([usd.id, BENCHMARK]));
 });
 
 describe("backup", () => {
-  const good = user([tx({ price: 10 })]);
+  const good = { ...user([tx({ price: 10 })]), manual: { [eur.id]: { "2027-01-04": 10 } } };
   it("reads back what was written", () => expect(parseUserData(JSON.stringify(good))).toEqual(good));
   it.each([["no JSON", "x"], ["another file", "{}"],
     ["bad number", JSON.stringify({ ...good, txs: [{ ...good.txs[0], price: "10" }] })],

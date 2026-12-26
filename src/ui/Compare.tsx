@@ -14,7 +14,7 @@ export function Compare({ state, today }: { state: State; today: string }) {
       <p className="lead">What if you had put the same money, on the same days, in a fund that follows the whole world?</p>
       {!c || c.length < 2 || !end
         ? <p className="empty">{points.length < 2 ? "This needs prices for at least two days."
-          : "There is no world fund price yet for a day on which you bought or sold. The free price source goes back one year and needs your EODHD key."}</p>
+          : "The world fund has no prices yet. They load with your free Twelve Data key."}</p>
         : <>
           <Chart title="Same money, two routes" main="Yours" other="World fund" points={c.map((q) => ({ date: q.date, main: q.value, other: q.benchmark }))} />
           <dl className="lines">

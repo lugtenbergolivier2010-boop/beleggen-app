@@ -27,3 +27,5 @@ export const signedPct = (n: number | null) => (n === null ? NONE : signed(n, 0.
 export const day = (iso: string) => dayFormat.format(new Date(`${iso.slice(0, 10)}T12:00:00`));
 /** A close has only a date, a live quote also has a time. */
 export const moment = (iso: string) => (iso.length > 10 ? timeFormat.format(new Date(iso)) : day(iso));
+
+export const sentence = (parts: string[]) => { const s = parts.join(", "); return s.charAt(0).toUpperCase() + s.slice(1); };

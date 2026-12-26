@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { DAILY_CALLS } from "../data/refresh";
 import { parseUserData } from "../data/backup";
 import { refresh } from "../data/live";
 import { set, type State } from "../data/store";
@@ -21,12 +20,11 @@ async function saveBackup(user: UserData, today: string): Promise<string> {
 
 export function Settings({ state, today }: { state: State; today: string }) {
   const [finnhub, setFinnhub] = useState(state.keys.finnhub);
-  const [eodhd, setEodhd] = useState(state.keys.eodhd);
+  const [twelve, setTwelve] = useState(state.keys.twelve);
   const [said, setSaid] = useState("");
   const [incoming, setIncoming] = useState<UserData | null>(null);
-  const used = state.market.calls.day === today ? state.market.calls.n : 0;
   const saveKeys = () => {
-    set({ keys: { finnhub: finnhub.trim(), eodhd: eodhd.trim() } });
+    set({ keys: { finnhub: finnhub.trim(), twelve: twelve.trim() } });
     setSaid("Keys saved.");
     void refresh();
   };
@@ -45,8 +43,8 @@ export function Settings({ state, today }: { state: State; today: string }) {
         <form onSubmit={(e) => { e.preventDefault(); saveKeys(); }}>
           <label>Finnhub key <small>US shares, every minute. Get one at finnhub.io</small>
             <input name="finnhub-key" autoComplete="off" autoCapitalize="none" spellCheck={false} value={finnhub} onChange={(e) => setFinnhub(e.target.value)} /></label>
-          <label>EODHD key <small>Closing prices and the world fund. Get one at eodhd.com. Used today: {used} of {DAILY_CALLS} free requests</small>
-            <input name="eodhd-key" autoComplete="off" autoCapitalize="none" spellCheck={false} value={eodhd} onChange={(e) => setEodhd(e.target.value)} /></label>
+          <label>Twelve Data key <small>US closing prices for the charts, and the world fund. Get one at twelvedata.com</small>
+            <input name="twelve-key" autoComplete="off" autoCapitalize="none" spellCheck={false} value={twelve} onChange={(e) => setTwelve(e.target.value)} /></label>
           <button className="primary">Save keys</button>
         </form>
       </section>

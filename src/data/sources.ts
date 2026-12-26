@@ -19,7 +19,7 @@ async function get(source: string, url: string): Promise<Response> {
   try { r = await fetch(url); } catch { throw new SourceError(source, "offline"); }
   if (r.ok) return r;
   throw new SourceError(source,
-    r.status === 401 ? "key" : [402, 403, 429].includes(r.status) ? "limit" : r.status === 404 ? "unknown" : "offline");
+    r.status === 401 ? "key" : [402, 403, 429].includes(r.status) ? "limit" : [400, 404].includes(r.status) ? "unknown" : "offline");
 }
 
 const positive = (n: unknown): n is number => typeof n === "number" && Number.isFinite(n) && n > 0;
@@ -33,13 +33,14 @@ export async function usQuote(ticker: string, key: string): Promise<Price> {
   return { value: j.c, currency: "USD", asOf: new Date(j.t * 1000).toISOString(), source: "Finnhub" };
 }
 
-/** Daily closes, not adjusted for splits. `code` is TICKER.MARKET. */
-export async function closes(code: string, from: string, key: string): Promise<Daily> {
-  const q = new URLSearchParams({ api_token: key, fmt: "json", period: "d", from });
-  const rows = await (await get("EODHD", `https://eodhd.com/api/eod/${encodeURIComponent(code)}?${q}`)).json() as unknown;
-  if (!Array.isArray(rows)) throw new SourceError("EODHD", "unknown");
+/** Daily closes in New York from `from` on, not adjusted for splits. */
+export async function closes(ticker: string, from: string, key: string): Promise<Daily> {
+  const q = new URLSearchParams({ symbol: ticker, interval: "1day", adjust: "none", order: "asc", start_date: from, outputsize: "5000", apikey: key });
+  const j = await (await get("Twelve Data", `https://api.twelvedata.com/time_series?${q}`)).json() as
+    { meta?: { currency?: unknown }; values?: { datetime?: unknown; close?: unknown }[] };
+  if (j.meta?.currency !== "USD" || !Array.isArray(j.values)) throw new SourceError("Twelve Data", "unknown");
   const out: Daily = {};
-  for (const r of rows as { date?: unknown; close?: unknown }[]) if (isDay(r.date) && positive(r.close)) out[r.date] = r.close;
+  for (const r of j.values) if (isDay(r.datetime) && positive(Number(r.close))) out[r.datetime] = Number(r.close);
   return out;
 }
 

@@ -6,6 +6,9 @@ import { portfolio } from "./portfolio";
 /** Vanguard Total World Stock, a US-listed fund that follows the world market. */
 export const BENCHMARK = "VT.US";
 
+/** A typed-in price stays in use for a month, a close for a week. */
+const TYPED_DAYS = 31;
+
 export interface Point {
   date: string;
   value: number;
@@ -50,7 +53,7 @@ export function valueSeries(user: UserData, market: MarketData, today: string): 
     for (const [id, p] of held) {
       cost += p.cost;
       if (now || p.qty === 0 || value === null) continue;
-      const close = valueOn(market.history[id], day);
+      const close = valueOn(market.history[id], day) ?? valueOn(user.manual[id], day, TYPED_DAYS);
       const fx = user.instruments[id]?.currency === "USD" ? valueOn(market.usdPerEur, day) : 1;
       value = close === null || fx === null ? null : value + (p.qty * close) / fx;
     }

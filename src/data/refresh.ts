@@ -1,10 +1,11 @@
-import type { Keys, MarketData, UserData } from "../types";
+import type { Daily, Keys, MarketData, UserData } from "../types";
 import { BENCHMARK } from "../calc/series";
 import { position } from "../calc/position";
-import { addDays, latest } from "../calc/time";
+import { addDays } from "../calc/time";
 import { closes, message, SourceError, usdPerEur, usQuote } from "./sources";
 
-export const DAILY_CALLS = 20;
+/** Free requests a minute at Twelve Data. */
+const PER_MINUTE = 8;
 type Patch = (f: (m: MarketData) => MarketData) => void;
 
 export const held = (user: UserData): string[] => Object.keys(user.instruments)
@@ -12,14 +13,25 @@ export const held = (user: UserData): string[] => Object.keys(user.instruments)
 
 const everUsed = (user: UserData) => [...new Set(user.txs.map((t) => t.instrumentId))];
 
-/** Codes whose closes were not requested today: own holdings first, then the longest ago. */
+const firstDate = (user: UserData) => user.txs.map((t) => t.date).sort()[0];
+
+/** First day a series is needed from: a week before the first transaction. */
+const startFor = (user: UserData, today: string) => addDays(firstDate(user) ?? today, -7);
+
+/** Asks again on a new day, or when an earlier transaction needs older prices. */
+const stamp = (from: string, today: string) => `${today} from ${from}`;
+
+/** Where to continue: at the last stored day, which may have been unfinished, or from the start. */
+function since(stored: Daily | undefined, from: string): string {
+  const days = Object.keys(stored ?? {}).sort();
+  return days.length > 0 && days[0]! <= addDays(from, 7) ? days.at(-1)! : from;
+}
+
+/** US codes still to ask for: own holdings first, the world fund last. */
 export function due(user: UserData, m: MarketData, today: string): string[] {
-  const own = everUsed(user);
-  if (own.length === 0) return [];
-  const left = m.calls.day === today ? DAILY_CALLS - m.calls.n : DAILY_CALLS;
-  return [...own, BENCHMARK].filter((c) => m.fetched[c] !== today)
-    .sort((a, b) => Number(a === BENCHMARK) - Number(b === BENCHMARK) || (m.fetched[a] ?? "").localeCompare(m.fetched[b] ?? ""))
-    .slice(0, Math.max(0, left));
+  const own = everUsed(user).filter((id) => user.instruments[id]?.market === "US" && id !== BENCHMARK);
+  if (user.txs.length === 0) return [];
+  return [...own, BENCHMARK].filter((c) => m.fetched[c] !== stamp(startFor(user, today), today)).slice(0, PER_MINUTE);
 }
 
 export async function refreshQuotes(user: UserData, keys: Keys, patch: Patch): Promise<string[]> {
@@ -40,30 +52,29 @@ export async function refreshQuotes(user: UserData, keys: Keys, patch: Patch): P
   return [...problems];
 }
 
-/** Closes and exchange rates: at most one request per code per day, and only days not stored yet. */
+/** Closes and exchange rates: one request per code per day. */
 export async function refreshDaily(user: UserData, m: MarketData, keys: Keys, today: string, patch: Patch): Promise<string[]> {
   const problems = new Set<string>();
-  const yearAgo = addDays(today, -365);
-  const since = (d: Record<string, number> | undefined) => addDays(latest(d)?.day ?? yearAgo, latest(d) ? 1 : 0);
+  const from = startFor(user, today);
+  const done = stamp(from, today);
 
-  if (m.fetched.ECB !== today) {
+  if (m.fetched.ECB !== done) {
     try {
-      const rates = await usdPerEur(addDays(latest(m.usdPerEur)?.day ?? yearAgo, 0));
-      patch((x) => ({ ...x, usdPerEur: { ...x.usdPerEur, ...rates }, fetched: { ...x.fetched, ECB: today } }));
+      const rates = await usdPerEur(since(m.usdPerEur, from));
+      patch((x) => ({ ...x, usdPerEur: { ...x.usdPerEur, ...rates }, fetched: { ...x.fetched, ECB: done } }));
     } catch (e) { problems.add(message(e)); }
   }
-  if (!keys.eodhd) return [...problems];
+  if (!keys.twelve) return [...problems];
   for (const code of due(user, m, today)) {
-    patch((x) => ({ ...x, calls: { day: today, n: (x.calls.day === today ? x.calls.n : 0) + 1 } }));
+    const ticker = code.slice(0, -".US".length);
     try {
-      const got = await closes(code, since(m.history[code]), keys.eodhd);
-      patch((x) => ({ ...x, history: { ...x.history, [code]: { ...x.history[code], ...got } }, fetched: { ...x.fetched, [code]: today } }));
+      const got = await closes(ticker, since(m.history[code], from), keys.twelve);
+      patch((x) => ({ ...x, history: { ...x.history, [code]: { ...x.history[code], ...got } }, fetched: { ...x.fetched, [code]: done } }));
     } catch (e) {
-      const p = e instanceof SourceError ? e.problem : "offline";
-      problems.add(p === "unknown" || p === "limit" ? `${code}: ${message(e)}` : message(e));
-      if (p === "key" || p === "offline") break;
-      // Asking again today would only use up another request.
-      patch((x) => ({ ...x, fetched: { ...x.fetched, [code]: today } }));
+      const unknown = e instanceof SourceError && e.problem === "unknown";
+      problems.add(unknown ? `${ticker}: ${message(e)}` : message(e));
+      if (!unknown) break;
+      patch((x) => ({ ...x, fetched: { ...x.fetched, [code]: done } })); // the answer will be the same all day
     }
   }
   return [...problems];

@@ -39,7 +39,10 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
       setBusy(false);
     }
     const tx = { ...now.tx, id: crypto.randomUUID(), createdAt: Date.now() };
-    patchUser((u) => ({ ...u, instruments: { ...u.instruments, [now.instrument.id]: now.instrument }, txs: [...u.txs, tx] }));
+    const id = now.instrument.id;
+    // Without a price source, the price just paid is the latest one known.
+    const manual = now.instrument.market !== "US" && (tx.type === "buy" || tx.type === "sell") ? { [id]: { [tx.date]: tx.price, ...state.user.manual[id] } } : {};
+    patchUser((u) => ({ ...u, instruments: { ...u.instruments, [id]: now.instrument }, txs: [...u.txs, tx], manual: { ...u.manual, ...manual } }));
     void navigator.storage?.persist?.();
     void refresh();
     go("");
@@ -67,6 +70,7 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
               <select name="market" value={d.market} onChange={change("market")}>
                 <option value="US">United States</option><option value="AS">Amsterdam</option><option value="XETRA">Xetra, Germany</option></select></label>
           </div>
+          {d.market !== "US" && <p className="small">Prices for this exchange do not load by themselves. You enter them now and then.</p>}
           {!existing && <div className="pair">
             {field("name", "Name", undefined, { placeholder: "Apple…" })}
             <label>Kind<select name="kind" value={d.kind} onChange={change("kind")}><option value="stock">Stock</option><option value="etf">ETF</option></select></label>

@@ -20,6 +20,6 @@ Prices, exchange rates and transactions carry their own date. Nothing is estimat
 ## Assumptions
 
 - A price is marked old after more than 5 weekdays.
-- The world fund is Vanguard Total World Stock (VT), a US listing. Its dividends are left out, so the comparison is slightly in your favour if your own dividends count.
-- A close or rate may be carried forward for at most 7 days. Days without a price are left out of the charts.
+- The world fund is Vanguard Total World Stock (VT), a US listing. Its dividends are left out while yours count, which makes the comparison slightly too kind to you.
+- A close or rate may be carried forward for at most 7 days, a price entered by hand for 31. Days without a price are left out of the charts.
 - This is not a tax statement.

@@ -20,8 +20,8 @@ export function parseUserData(text: string): UserData {
   if (!rec(j) || j.version !== 1 || !rec(j.instruments) || !Array.isArray(j.txs) || !rec(j.manual))
     throw new Error("This file is not a backup from this app.");
   const instruments = j.instruments;
-  const manualOk = Object.values(j.manual).every((p) => rec(p) && num(p.value) && p.value > 0 && typeof p.asOf === "string"
-    && typeof p.source === "string" && ["EUR", "USD"].includes(p.currency as string));
+  const manualOk = Object.entries(j.manual).every(([id, prices]) => id in instruments && rec(prices)
+    && Object.entries(prices).every(([d, v]) => day(d) && num(v) && v > 0));
   const ok = manualOk && Object.entries(instruments).every(([id, i]) => goodInstrument(id, i))
     && j.txs.every((t) => goodTx(t) && t.instrumentId in instruments);
   if (!ok || firstOversold(j.txs as Tx[])) throw new Error("This backup is damaged. Nothing was changed.");

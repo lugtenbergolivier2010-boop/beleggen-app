@@ -53,6 +53,13 @@ describe("value over time", () => {
     const points = valueSeries(user([tx({ price: 100, date: "2027-01-01" })]), market({ history }), "2027-01-05");
     expect(points[0]).toMatchObject({ date: "2027-01-04", inflow: 100 });
   });
+  it("uses a price entered by hand for a month", () => {
+    const u = { ...user([tx({ price: 100 })]), manual: { [eur.id]: { "2027-01-04": 100, "2027-02-10": 104 } } };
+    const points = valueSeries(u, market(), "2027-02-10");
+    expect(points.at(-1)).toMatchObject({ date: "2027-02-10", value: 104 });
+    expect(points.some((p) => p.date === "2027-02-04")).toBe(true);
+    expect(points.some((p) => p.date === "2027-02-05")).toBe(false);
+  });
   it("puts the same money in the world fund", () => {
     const m = market({ history: { ...history, [BENCHMARK]: { "2027-01-04": 50, "2027-01-05": 50, "2027-01-06": 55, "2027-01-07": 55 } },
       usdPerEur: { "2027-01-04": 1, "2027-01-05": 1, "2027-01-06": 1, "2027-01-07": 1.1 } });

@@ -7,7 +7,6 @@ let again = false;
 
 export async function refresh(): Promise<void> {
   if (getState().busy) { again = true; return; }
-  if (getState().user.txs.length === 0) return;
   set({ busy: true });
   const { user, market, keys } = getState();
   const problems = [

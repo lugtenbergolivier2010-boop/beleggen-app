@@ -25,7 +25,7 @@ export function check(d: Draft, user: UserData, today: string): { errors: Errors
   const instrument: Instrument = user.instruments[idOf(d)] ?? {
     id: idOf(d), ticker: d.ticker.trim().toUpperCase(), market: d.market, kind: d.kind,
     name: d.name.trim() || d.ticker.trim().toUpperCase(), currency: currencyOf(d.market) };
-  if (!/^[A-Z0-9][A-Z0-9-]{0,11}$/.test(instrument.ticker)) errors.ticker = "Enter the ticker, for example ASML. Write BRK.B as BRK-B.";
+  if (!/^[A-Z0-9][A-Z0-9.]{0,11}$/.test(instrument.ticker)) errors.ticker = "Enter the ticker, for example ASML.";
   if (!d.date) errors.date = "Pick a date.";
   else if (d.date > today) errors.date = "This date is in the future.";
   const fee = d.fee.trim() === "" ? 0 : parseNumber(d.fee);

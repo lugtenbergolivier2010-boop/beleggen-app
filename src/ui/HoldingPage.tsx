@@ -5,7 +5,7 @@ import { firstOversold, inOrder } from "../calc/position";
 import { patchUser, type State } from "../data/store";
 import type { Tx } from "../types";
 import { go } from "./App";
-import { cash, count, day, direction, moment, pct, signedCash, signedPct } from "./format";
+import { cash, count, day, direction, moment, pct, sentence, signedCash, signedPct } from "./format";
 
 const describe = (t: Tx, c: Holding["instrument"]["currency"]): string => ({
   buy: `Bought ${count(t.qty)} at ${cash(t.price, c)}`, sell: `Sold ${count(t.qty)} at ${cash(t.price, c)}`,
@@ -29,7 +29,7 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
   const savePrice = () => {
     const value = parseNumber(price);
     if (!value) return setError("Enter a price above 0, for example 12.50.");
-    patchUser((u) => ({ ...u, manual: { ...u.manual, [i.id]: { value, currency: i.currency, asOf: today, source: "Entered by you" } } }));
+    patchUser((u) => ({ ...u, manual: { ...u.manual, [i.id]: { ...u.manual[i.id], [today]: value } } }));
     setPrice(""); setError("");
   };
 
@@ -42,7 +42,7 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
         <p className="value">{cash(h.value)}</p>
         <p className={`gain ${direction(h.unrealized)}`}>{signedCash(h.unrealized)} <span>({signedPct(h.gainPct)})</span></p>
       </>}
-      {h.flags.length > 0 && <p className="notice">{h.flags.map((f) => f[0]!.toUpperCase() + f.slice(1)).join(", ")}</p>}
+      {h.flags.length > 0 && <p className="notice">{sentence(h.flags)}</p>}
       <dl className="lines">
         {h.qty > 0 && <>
           <div><dt>Shares</dt><dd>{count(h.qty)}</dd></div>
@@ -69,8 +69,8 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
           </li>))}</ul>
       </section>
       {h.qty > 0 && <section>
-        <h2>Enter a price yourself</h2>
-        <p className="small">Only needed when no price loads. A newer price replaces it.</p>
+        <h2>Enter today’s price</h2>
+        <p className="small">{i.market === "US" ? "Only needed when no price loads." : "There is no free price source for this exchange. Copy the price from your broker, once a month is enough."}</p>
         <form onSubmit={(e) => { e.preventDefault(); savePrice(); }}>
           <label>Price per share in {i.currency}
             <input name="manual-price" inputMode="decimal" autoComplete="off" value={price} onChange={(e) => setPrice(e.target.value)} /></label>

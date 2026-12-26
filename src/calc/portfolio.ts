@@ -2,7 +2,7 @@ import type { Instrument, MarketData, Price, UserData } from "../types";
 import { isStale, latest } from "./time";
 import { position, type Position } from "./position";
 
-export type Flag = "no price" | "no exchange rate" | "old price" | "manual price";
+export type Flag = "no price" | "no exchange rate" | "old price" | "price entered by you";
 
 export interface Holding extends Position {
   instrument: Instrument;
@@ -38,10 +38,11 @@ export interface Portfolio {
 /** The most recent of live quote, last close and manual price. */
 export function bestPrice(i: Instrument, user: UserData, market: MarketData): Price | null {
   const close = latest(market.history[i.id]);
+  const typed = latest(user.manual[i.id]);
   const options = [
     market.quotes[i.id],
-    close && { value: close.value, currency: i.currency, asOf: close.day, source: "EODHD close" },
-    user.manual[i.id],
+    close && { value: close.value, currency: i.currency, asOf: close.day, source: "Twelve Data" },
+    typed && { value: typed.value, currency: i.currency, asOf: typed.day, source: "Entered by you" },
   ].filter((p): p is Price => !!p);
   return options.sort((a, b) => b.asOf.slice(0, 10).localeCompare(a.asOf.slice(0, 10)))[0] ?? null;
 }
@@ -55,7 +56,7 @@ function holding(i: Instrument, user: UserData, market: MarketData, today: strin
     if (!price) flags.push("no price");
     if (fx === null) flags.push("no exchange rate");
     if (price && isStale(price.asOf, today)) flags.push("old price");
-    if (price?.source === "Entered by you") flags.push("manual price");
+    if (price?.source === "Entered by you") flags.push("price entered by you");
   }
   const known = p.qty === 0 || (price !== null && fx !== null);
   const local = price ? p.qty * price.value : 0;

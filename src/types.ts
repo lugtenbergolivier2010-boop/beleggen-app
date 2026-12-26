@@ -4,7 +4,7 @@ export type Kind = "stock" | "etf";
 export type TxType = "buy" | "sell" | "dividend" | "fee" | "split";
 
 export interface Instrument {
-  id: string; // TICKER.MARKET, the same code EODHD uses
+  id: string; // TICKER.MARKET
   ticker: string;
   market: Market;
   name: string;
@@ -43,20 +43,20 @@ export interface UserData {
   version: 1;
   instruments: Record<string, Instrument>;
   txs: Tx[];
-  manual: Record<string, Price>;
+  /** Prices the owner typed in, by date, for listings without a free source. */
+  manual: Record<string, Daily>;
 }
 
 /** Everything that can be fetched again. */
 export interface MarketData {
   quotes: Record<string, Price>;
   history: Record<string, Daily>;
-  /** Day on which the history of a code was last requested. */
+  /** Stamp of the last request per code, see refresh.ts. */
   fetched: Record<string, string>;
   usdPerEur: Daily;
-  calls: { day: string; n: number };
 }
 
 export interface Keys {
   finnhub: string;
-  eodhd: string;
+  twelve: string;
 }

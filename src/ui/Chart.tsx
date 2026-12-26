@@ -17,7 +17,7 @@ function useWidth() {
   return [ref, w] as const;
 }
 
-/** Two lines with the gap between them filled. A range input on top handles touch, mouse and keyboard. */
+/** Two lines with the gap filled: green where the first is higher, red where it is lower. A range input on top handles touch, mouse and keyboard. */
 export function Chart({ points, title, main, other, stepped }: Props) {
   const [ref, w] = useWidth();
   const [at, setAt] = useState<number | null>(null);
@@ -33,7 +33,7 @@ export function Chart({ points, title, main, other, stepped }: Props) {
   const line = (f: (q: ChartPoint) => number, step = false) =>
     points.map((q, n) => (n === 0 ? `M${x(0)},${y(f(q))}` : step ? `H${x(n)}V${y(f(q))}` : `L${x(n)},${y(f(q))}`)).join("");
   const under = line((q) => q.other, stepped);
-  const up = points[last]!.main >= points[last]!.other;
+  const over = line((q) => q.main);
 
   return (
     <figure className="chart">
@@ -48,13 +48,15 @@ export function Chart({ points, title, main, other, stepped }: Props) {
       <div className="plot" ref={ref}>
         {w > 0 && (
           <svg width={w} height={H} aria-hidden="true">
-            <path className={up ? "gap up" : "gap down"} fillRule="evenodd"
-              d={`${line((q) => q.main)}V${H - BOTTOM}H${x(0)}Z${under}V${H - BOTTOM}H${x(0)}Z`} />
+            <clipPath id="over-other"><path d={`${under}V0H${x(0)}Z`} /></clipPath>
+            <clipPath id="over-main"><path d={`${over}V0H${x(0)}Z`} /></clipPath>
+            <path className="gap up" clipPath="url(#over-other)" d={`${over}V${H - BOTTOM}H${x(0)}Z`} />
+            <path className="gap down" clipPath="url(#over-main)" d={`${under}V${H - BOTTOM}H${x(0)}Z`} />
             <line className="axis" x1="0" x2={w} y1={H - BOTTOM} y2={H - BOTTOM} />
             <path className="other" d={under} />
-            <path className="main" d={line((q) => q.main)} />
+            <path className="main" d={over} />
             <line className="cursor" x1={x(i)} x2={x(i)} y1={TOP} y2={H - BOTTOM} />
-            <circle cx={Math.min(w - 5, Math.max(5, x(i)))} cy={y(p.main)} r="4" />
+            <rect x={Math.min(w - 10, Math.max(1, x(i) - 5))} y={y(p.main) - 5} width="9" height="9" />
             <text x="16" y={H - 8}>{day(points[0]!.date)}</text>
             <text x={w / 2} y={H - 8} textAnchor="middle">Bottom = {cash(min)}</text>
             <text x={w - 16} y={H - 8} textAnchor="end">{day(points[last]!.date)}</text>

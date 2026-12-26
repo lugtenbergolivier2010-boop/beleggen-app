@@ -4,7 +4,7 @@ import { latest, usMarketOpen } from "../calc/time";
 import { refresh } from "../data/live";
 import type { State } from "../data/store";
 import { Chart } from "./Chart";
-import { cash, count, day, direction, moment, pct, rate, signedCash, signedPct } from "./format";
+import { cash, count, day, direction, moment, pct, rate, sentence, signedCash, signedPct } from "./format";
 
 export function Row({ h }: { h: Holding }) {
   const i = h.instrument;
@@ -18,7 +18,7 @@ export function Row({ h }: { h: Holding }) {
           <span>{count(h.qty)} × {cash(h.price?.value ?? null, i.currency)}{h.price && `, ${moment(h.price.asOf)}`}</span>
           <span>{h.weight === null ? "" : `${pct(h.weight)} of total`}</span>
         </span>
-        {h.flags.length > 0 && <span className="flags">{h.flags.map((f) => f[0]!.toUpperCase() + f.slice(1)).join(", ")}</span>}
+        {h.flags.length > 0 && <span className="flags">{sentence(h.flags)}</span>}
         {h.weight !== null && <span className="share"><span style={{ width: `${h.weight * 100}%` }} /></span>}
       </a>
     </li>
@@ -27,13 +27,12 @@ export function Row({ h }: { h: Holding }) {
 
 function Notices({ p, state }: { p: Portfolio; state: State }) {
   const us = p.open.some((h) => h.instrument.market === "US");
-  const eu = p.open.some((h) => h.instrument.market !== "US");
   return (
     <div aria-live="polite">
       {p.missing.length > 0 && p.value !== null &&
         <p className="notice">Not in the total: {p.missing.map((h) => h.instrument.ticker).join(", ")}. The price or exchange rate is missing.</p>}
-      {((us && !state.keys.finnhub) || (eu && !state.keys.eodhd)) &&
-        <p className="notice">Add your free price keys to load prices. <a href="#/settings">Open settings</a></p>}
+      {(us && !(state.keys.finnhub && state.keys.twelve)) &&
+        <p className="notice">Add your two free price keys to load US prices. <a href="#/settings">Open settings</a></p>}
       {state.problems.map((t) => <p className="notice" key={t}>{t}</p>)}
     </div>
   );
