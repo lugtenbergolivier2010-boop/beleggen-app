@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { coinCounts, coinWorth, stepCoins, type Coin } from "../calc/coins";
+import { coinCounts, coinWorth, stepCoins, tip, type Coin } from "../calc/coins";
 import type { Holding } from "../calc/portfolio";
 import { cash } from "./format";
 import { DeckContext, still } from "./motion";
@@ -10,16 +10,18 @@ type Tilt = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<
 function paint(g: CanvasRenderingContext2D, c: Coin) {
   g.save();
   g.translate(c.x, c.y);
-  g.fillStyle = c.color;
+  g.fillStyle = "#0F2468";
   g.beginPath(); g.arc(0, 0, c.r - 0.6, 0, 7); g.fill();
+  g.strokeStyle = c.color;
+  g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, c.r - 1.4, 0, 7); g.stroke();
   // The light comes from above and does not turn with the coin.
   g.lineWidth = c.r * 0.09;
-  g.strokeStyle = "rgb(255 255 255 / .55)"; g.beginPath(); g.arc(0, 0, c.r * 0.93, 3.6, 5.8); g.stroke();
-  g.strokeStyle = "rgb(0 0 0 / .38)"; g.beginPath(); g.arc(0, 0, c.r * 0.93, 0.4, 2.7); g.stroke();
+  g.strokeStyle = "rgb(255 255 255 / .75)"; g.beginPath(); g.arc(0, 0, c.r * 0.93, 3.6, 5.8); g.stroke();
+  g.strokeStyle = "rgb(0 0 0 / .3)"; g.beginPath(); g.arc(0, 0, c.r * 0.93, 0.4, 2.7); g.stroke();
   g.rotate(c.angle);
-  g.strokeStyle = "rgb(0 0 0 / .5)";
+  g.globalAlpha = 0.5; g.strokeStyle = c.color;
   g.lineWidth = 1; g.beginPath(); g.arc(0, 0, c.r * 0.76, 0, 7); g.stroke();
-  g.fillStyle = "#000";
+  g.globalAlpha = 1; g.fillStyle = c.color;
   g.font = `800 ${c.r * 1.12}px "Archivo Variable", sans-serif`;
   g.textAlign = "center";
   const m = g.measureText(c.mark);
@@ -28,7 +30,7 @@ function paint(g: CanvasRenderingContext2D, c: Coin) {
 }
 
 /** The whole portfolio as a pile of coins that falls in, rolls and can be thrown. */
-export function Coins({ open, colors }: { open: Holding[]; colors: Record<string, string> }) {
+export function Coins({ open, lights }: { open: Holding[]; lights: Record<string, string> }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const priced = open.filter((h) => h.value);
   const total = priced.reduce((s, h) => s + h.value!, 0);
@@ -50,7 +52,7 @@ export function Coins({ open, colors }: { open: Holding[]; colors: Record<string
     const n = counts.reduce((a, b) => a + b, 0);
     const r = Math.min(46, Math.sqrt((w * H * 0.46) / Math.max(n, 1) / Math.PI));
     const coins: Coin[] = priced.flatMap((h, i) => Array.from({ length: counts[i]! }, () => ({
-      x: 0, y: 0, vx: 0, vy: 0, r, angle: 0, color: colors[h.instrument.id]!, mark: sign[h.instrument.currency] })));
+      x: 0, y: 0, vx: 0, vy: 0, r, angle: 0, color: lights[h.instrument.id]!, mark: sign[h.instrument.currency] })));
     // Mixed and spread by a fixed rule, so the same portfolio falls the same way.
     coins.forEach((c, i) => {
       const s = ((i * 7919) % 997) / 997;
@@ -59,7 +61,7 @@ export function Coins({ open, colors }: { open: Holding[]; colors: Record<string
       c.angle = s * 6;
       c.vx = (s - 0.5) * 80;
     });
-    let frame = 0, before = 0, quiet = 0, seen = false, held: Coin | null = null, last = { x: 0, y: 0, t: 0 };
+    let frame = 0, before = 0, quiet = 0, tips = 0, seen = false, held: Coin | null = null, last = { x: 0, y: 0, t: 0 };
     const show = () => { g.clearRect(0, 0, w, H); coins.forEach((c) => paint(g, c)); };
     const run = (dt: number) => {
       let fast = 0;
@@ -71,10 +73,11 @@ export function Coins({ open, colors }: { open: Holding[]; colors: Record<string
       const dt = Math.min(0.024, (now - before) / 1000 || 0.016);
       before = now;
       quiet = run(dt) < 14 && !held ? quiet + 1 : 0;
+      if (quiet % 8 === 7 && tips < 40 && tip(coins, w, H, gravity.current.x, gravity.current.y)) { tips++; quiet = 0; }
       show();
       if (quiet < 24) frame = requestAnimationFrame(step);
     };
-    const go = () => { quiet = 0; if (!frame && seen) { before = performance.now(); frame = requestAnimationFrame(step); } };
+    const go = () => { quiet = tips = 0; if (!frame && seen) { before = performance.now(); frame = requestAnimationFrame(step); } };
     wake.current = go;
     // The page moves under the coins, so they stay behind and roll.
     const leave = still() ? undefined : deck?.listen((_, moved) => {
@@ -105,7 +108,7 @@ export function Coins({ open, colors }: { open: Holding[]; colors: Record<string
     // A finger on a coin moves the coin, a finger next to it scrolls the page.
     const grab = (e: TouchEvent) => { if (held) e.preventDefault(); };
 
-    if (still()) { for (let i = 0; i < 900; i++) run(0.016); coins.forEach((c) => { c.vx = c.vy = 0; }); }
+    if (still()) { for (let i = 0; i < 1500; i++) { run(0.016); if (i % 60 === 59) tip(coins, w, H, 0, 1); } coins.forEach((c) => { c.vx = c.vy = 0; }); }
     const watch = new IntersectionObserver(([e]) => { seen = e!.isIntersecting; if (seen && !still()) go(); else { cancelAnimationFrame(frame); frame = 0; } }, { threshold: 0.45 });
     void document.fonts.load('800 40px "Archivo Variable"', "€$").catch(() => []).then(() => { show(); watch.observe(el); });
     el.addEventListener("pointerdown", down); el.addEventListener("pointermove", move);

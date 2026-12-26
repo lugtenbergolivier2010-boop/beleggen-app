@@ -1,15 +1,13 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Engraving } from "./Engraving";
 
-interface Props { color: string; glyph: string; height: number; className?: string; beat?: string; beside?: boolean; children: ReactNode }
+interface Props { light?: string; glyph: string; /** Without the status bar. */ height: number; size?: number; y?: number; className?: string; beat?: string; children: ReactNode }
 
-/** The top of a screen as one large banknote. */
-export function NoteHead({ color, glyph, height, className = "", beat, beside, children }: Props) {
+/** The top of a screen as one large banknote, with the sign on the right and clear of the status bar. */
+export function NoteHead({ light, glyph, height, size = 0.98, y, className = "", beat, children }: Props) {
   return (
-    <header className={`noteHead ${className}`} style={{ background: color, minHeight: height }}>
-      {beside
-        ? <Engraving alive beat={beat} glyph={glyph} inks={[{ color: "#000", share: 1 }]} height={height} size={0.98} x={0.77} gap={4.6} fade="left" />
-        : <Engraving alive glyph={glyph} inks={[{ color: "#000", share: 1 }]} height={height * 0.7} size={0.86} y={0.45} fade="bottom" />}
+    <header className={`noteHead ${className}`} style={{ "--tall": `${height}px` } as CSSProperties}>
+      <Engraving alive below beat={beat} glyph={glyph} light={light} size={size} x={0.79} y={y} fade="left" />
       {children}
     </header>
   );

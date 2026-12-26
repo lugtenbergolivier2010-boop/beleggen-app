@@ -67,3 +67,35 @@ export function stepCoins(coins: Coin[], w: number, h: number, gx: number, gy: n
   }
   return fastest;
 }
+
+/**
+ * Gives a push to coins that balance on a single other one, which only works in theory.
+ * A coin lies still when it is held from both sides, or when it stands on a flat side of the box.
+ */
+export function tip(coins: Coin[], w: number, h: number, gx: number, gy: number): boolean {
+  const size = Math.hypot(gx, gy);
+  if (size < 0.05) return false;
+  const dx = gx / size, dy = gy / size;
+  let any = false;
+  for (const c of coins) {
+    /** Directions in which something pushes this coin. */
+    const flat: [number, number][] = [], round: [number, number][] = [];
+    if (c.x < c.r + 0.8) flat.push([1, 0]);
+    if (c.x > w - c.r - 0.8) flat.push([-1, 0]);
+    if (c.y > h - c.r - 0.8) flat.push([0, -1]);
+    for (const o of coins) {
+      const x = c.x - o.x, y = c.y - o.y, d = Math.hypot(x, y);
+      if (o !== c && d > 0 && d < c.r + o.r + 0.8) round.push([x / d, y / d]);
+    }
+    if (flat.some(([x, y]) => x * dx + y * dy < -0.95)) continue;
+    // What pushes it down from above does not hold it.
+    const aside = [...flat, ...round].filter(([x, y]) => x * dx + y * dy < 0.2).map(([x, y]) => x * dy - y * dx);
+    const left = aside.some((n) => n < -0.03), right = aside.some((n) => n > 0.03);
+    if (aside.length === 0 || (left && right)) continue;
+    const push = (left ? -1 : right ? 1 : c.x > w / 2 ? -1 : 1) * 110;
+    c.vx += push * dy;
+    c.vy -= push * dx;
+    any = true;
+  }
+  return any;
+}

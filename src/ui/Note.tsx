@@ -1,14 +1,14 @@
 import { useRef } from "react";
 import type { Holding } from "../calc/portfolio";
 import { Engraving } from "./Engraving";
-import { cash, count, moment, pct, sentence, signedCash, signedPct } from "./format";
+import { cash, count, direction, moment, pct, sentence, signedCash, signedPct } from "./format";
 import { useArrive } from "./motion";
 import { sign } from "./notes";
 
 const SMALL = 132, EXTRA = 150;
 
 /** A holding as a banknote. The larger its share, the taller the note. */
-export function Note({ h, color, index }: { h: Holding; color: string; index: number }) {
+export function Note({ h, light, index }: { h: Holding; light: string; index: number }) {
   const i = h.instrument;
   const height = Math.round(SMALL + EXTRA * (h.weight ?? 0));
   const ref = useRef<HTMLLIElement>(null);
@@ -23,16 +23,15 @@ export function Note({ h, color, index }: { h: Holding; color: string; index: nu
   });
   return (
     <li ref={ref}>
-      <a className="note" href={`#/holding/${encodeURIComponent(i.id)}`} style={{ background: color, minHeight: height }}>
-        <Engraving glyph={sign[i.currency]} inks={[{ color: "#000", share: 1 }]} height={height} size={1} x={0.8} gap={4.4} fade="left" />
-        <span className="who"><b translate="no">{i.ticker}</b><span>{i.name}</span></span>
+      <a className="note" href={`#/holding/${encodeURIComponent(i.id)}`} style={{ minHeight: height }}>
+        <Engraving glyph={sign[i.currency]} light={light} size={1} x={0.8} gap={4.4} fade="left" />
+        <span className="who"><span><b translate="no">{i.ticker}</b>{h.weight !== null && ` ${pct(h.weight)}`}</span><span>{i.name}</span></span>
         <span className="worth">
           <b>{cash(h.value)}</b>
-          {h.unrealized !== null && <span className="move">{signedCash(h.unrealized)} ({signedPct(h.gainPct)})</span>}
+          {h.unrealized !== null && <span className={`move ${direction(h.unrealized)}`}>{signedCash(h.unrealized)} ({signedPct(h.gainPct)})</span>}
           <span>{count(h.qty)} × {cash(h.price?.value ?? null, i.currency)}{h.price && `, ${moment(h.price.asOf)}`}</span>
-          {h.flags.length > 0 && <span className="flags">{sentence(h.flags)}</span>}
+          {h.flags.length > 0 && <span>{sentence(h.flags)}</span>}
         </span>
-        {h.weight !== null && <span className="part">{pct(h.weight)}</span>}
         <span className="shade" />
       </a>
     </li>

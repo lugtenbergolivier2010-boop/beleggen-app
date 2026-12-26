@@ -1,5 +1,5 @@
 import type { Instrument, MarketData, Price, UserData } from "../types";
-import { isStale, latest } from "./time";
+import { isoMinute, isOld, latest } from "./time";
 import { position, type Position } from "./position";
 
 export type Flag = "no price" | "no exchange rate" | "old price" | "price entered by you";
@@ -35,16 +35,19 @@ export interface Portfolio {
   missing: Holding[];
 }
 
-/** The most recent of live quote, last close and manual price. */
+/** The most recent of live quote, last minute, last close and manual price. */
 export function bestPrice(i: Instrument, user: UserData, market: MarketData): Price | null {
+  const minute = market.minutes[i.id]?.at(-1);
   const close = latest(market.history[i.id]);
   const typed = latest(user.manual[i.id]);
   const options = [
     market.quotes[i.id],
+    minute && { value: minute[1], currency: i.currency, asOf: isoMinute(minute[0]), source: "Twelve Data" },
     close && { value: close.value, currency: i.currency, asOf: close.day, source: "Twelve Data" },
     typed && { value: typed.value, currency: i.currency, asOf: typed.day, source: "Entered by you" },
   ].filter((p): p is Price => !!p);
-  return options.sort((a, b) => b.asOf.slice(0, 10).localeCompare(a.asOf.slice(0, 10)))[0] ?? null;
+  // On the same day a time beats a bare date: the close of an unfinished day is an earlier price.
+  return options.sort((a, b) => (a.asOf < b.asOf ? 1 : a.asOf > b.asOf ? -1 : 0))[0] ?? null;
 }
 
 function holding(i: Instrument, user: UserData, market: MarketData, today: string): Holding {
@@ -55,8 +58,9 @@ function holding(i: Instrument, user: UserData, market: MarketData, today: strin
   if (p.qty > 0) {
     if (!price) flags.push("no price");
     if (fx === null) flags.push("no exchange rate");
-    if (price && isStale(price.asOf, today)) flags.push("old price");
-    if (price?.source === "Entered by you") flags.push("price entered by you");
+    const typed = price?.source === "Entered by you";
+    if (price && isOld(price.asOf, typed, today)) flags.push("old price");
+    if (typed) flags.push("price entered by you");
   }
   const known = p.qty === 0 || (price !== null && fx !== null);
   const local = price ? p.qty * price.value : 0;

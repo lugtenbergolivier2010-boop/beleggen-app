@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { amount, check, currencyOf, idOf, needsPrice, needsQty, type Draft, type Errors } from "../calc/entry";
 import { valueOn } from "../calc/time";
 import { refresh } from "../data/live";
@@ -9,12 +9,17 @@ import { go } from "./App";
 import { Deck } from "./Deck";
 import { NoteHead } from "./NoteHead";
 import { cash, count, rate } from "./format";
-import { noteColor, sign } from "./notes";
+import { lightOf, sign } from "./notes";
 
 const TYPES: [TxType, string][] = [["buy", "Buy"], ["sell", "Sell"], ["dividend", "Dividend"], ["split", "Split"], ["fee", "Fee"]];
 
 const MARKETS = [["US", "$ US"], ["AS", "€ Amsterdam"], ["XETRA", "€ Xetra"]] as const;
 const KINDS = [["stock", "Stock"], ["etf", "ETF"]] as const;
+
+let visits = 0;
+
+/** Read out but not shown: the sign in the field already tells. */
+const Said = ({ children }: { children: string }) => <span className="hidden">, {children}</span>;
 
 function Pick({ name, label, options, value, onChange }:
   { name: string; label: string; options: readonly (readonly [string, string])[]; value: string; onChange: (e: { target: { value: string } }) => void }) {
@@ -34,7 +39,7 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const [goTo, setGoTo] = useState<{ page: number }>();
-  const opened = useRef(Date.now()); // each visit starts at the first page
+  const [visit] = useState(() => ++visits); // each visit starts at the first page
 
   const usd = currencyOf(d.market) === "USD";
   const ecb = usd ? valueOn(state.market.usdPerEur, d.date) : null;
@@ -55,7 +60,7 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
     if (!existing && d.market === "US" && state.keys.finnhub) {
       setBusy(true);
       try { await usQuote(now.instrument.ticker, state.keys.finnhub); }
-      catch (e) { if (e instanceof SourceError && e.problem === "unknown") { setBusy(false); return fail({ ticker: "This ticker is not known in the US. Check it at your broker." }); } }
+      catch (e) { if (e instanceof SourceError && e.problem === "unknown") { setBusy(false); return fail({ ticker: "Not a US ticker. Check it at your broker." }); } }
       setBusy(false);
     }
     const tx = { ...now.tx, id: crypto.randomUUID(), createdAt: Date.now() };
@@ -68,8 +73,8 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
     go("");
   };
 
-  const color = noteColor(state.user, now.instrument.id);
-  const field = (k: keyof Draft, label: string, hint?: string, extra: object = {}, mark?: string): ReactNode => (
+  const light = lightOf(state.user, now.instrument.id);
+  const field = (k: keyof Draft, label: ReactNode, hint?: string, extra: object = {}, mark?: string): ReactNode => (
     <label className={mark && "marked"}>{label}{hint && <small>{hint}</small>}
       {mark && <i aria-hidden="true">{mark}</i>}
       <input name={k} autoComplete="off" value={filled[k]} onChange={change(k)} aria-invalid={!!shown[k]} aria-describedby={shown[k] ? `${k}-error` : undefined} {...extra} />
@@ -79,10 +84,10 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
   const money = usd ? "in dollars" : "in euros";
 
   return (
-    <div className="soft" style={{ "--note": color } as CSSProperties}>
+    <div className="soft">
       <form ref={form} noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <Deck id={`entry ${opened.current}`} mark={usd ? "$" : "€"} names={["What", "How much"]} go={goTo} head={
-      <NoteHead className="blank" color={color} glyph={usd ? "$" : "€"} height={196} beside beat={`${now.instrument.ticker} ${total} ${d.type}`}>
+      <Deck id={`entry ${visit}`} mark={usd ? "$" : "€"} light={light} names={["What", "How much"]} go={goTo} head={
+      <NoteHead className="blank" light={light} glyph={usd ? "$" : "€"} height={150} beat={`${now.instrument.ticker} ${total} ${d.type}`}>
         <a className="back" href={known ? `#/holding/${encodeURIComponent(known.id)}` : "#/"}>Cancel</a>
         <h1>{now.instrument.ticker || "New note"}</h1>
         <p aria-live="polite">{d.type === "split" ? "Changes your shares, not your money" : <><b className="paid">{total === null ? `${sign.EUR} …` : cash(total)}</b>
@@ -105,11 +110,16 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
         </>
         <>
         <div className="panel">
-          {needsQty(d.type) && field("qty", d.type === "split" ? "New shares for each old one" : "How many shares", undefined, { ...number, placeholder: "0.5…" }, "×")}
-          {needsPrice(d.type) && field("price", d.type === "dividend" ? `Amount received, ${money}` : `Price per share, ${money}`, d.type === "dividend" ? "After tax, as your broker shows it" : undefined, { ...number, placeholder: "0.00…" }, usd ? "$" : "€")}
-          {needsPrice(d.type) && usd && field("fx", "Dollars for one euro", ecb && !d.fx ? "Filled in with the ECB rate. Your broker’s rate is more exact" : state.busy && !d.fx ? "Looking up the ECB rate…" : "Your broker shows this rate on the receipt", number, "$")}
-          {d.type !== "split" && field("fee", "Fee, in euros", d.type === "fee" ? undefined : "Leave empty if there was none", { ...number, placeholder: "0.00…" }, "€")}
-          {field("date", "Date", undefined, { type: "date", max: today })}
+          {(needsQty(d.type) || needsPrice(d.type)) && <div className="pair">
+            {needsQty(d.type) && field("qty", d.type === "split" ? "New shares for each old one" : "Shares", undefined, { ...number, placeholder: "0.5…" }, "×")}
+            {needsPrice(d.type) && field("price", d.type === "dividend" ? <>Amount received<Said>{money}</Said></> : <>Price per share<Said>{money}</Said></>,
+              d.type === "dividend" ? "After tax, as your broker shows it" : undefined, { ...number, placeholder: "0.00…" }, usd ? "$" : "€")}
+          </div>}
+          {needsPrice(d.type) && usd && field("fx", "Dollars for one euro", ecb && !d.fx ? "Filled in with the ECB rate. Your broker’s rate is more exact." : state.busy && !d.fx ? "Looking up the ECB rate…" : "Your broker shows this rate on the receipt.", number, "$")}
+          <div className="pair">
+            {d.type !== "split" && field("fee", <>{d.type === "fee" ? "Fee" : "Fee, if any"}<Said>in euros</Said></>, undefined, { ...number, placeholder: "0.00…" }, "€")}
+            {field("date", "Date", undefined, { type: "date", max: today })}
+          </div>
         </div>
         <button className="primary" disabled={busy}>{busy ? "Checking ticker…" : `Save ${{ buy: "purchase", sell: "sale", dividend: "dividend", split: "split", fee: "fee" }[d.type]}`}</button>
         </>

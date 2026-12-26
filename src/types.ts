@@ -38,6 +38,9 @@ export interface Price {
 /** Closing prices or rates by date. */
 export type Daily = Record<string, number>;
 
+/** Prices within the day, oldest first. A minute is counted from 1970. */
+export type Tape = [minute: number, price: number][];
+
 /** What the owner entered. This is what a backup holds. */
 export interface UserData {
   version: 1;
@@ -51,6 +54,7 @@ export interface UserData {
 export interface MarketData {
   quotes: Record<string, Price>;
   history: Record<string, Daily>;
+  minutes: Record<string, Tape>;
   /** Stamp of the last request per code, see refresh.ts. */
   fetched: Record<string, string>;
   usdPerEur: Daily;

@@ -1,18 +1,21 @@
 import { useContext, useEffect, useRef } from "react";
 import { DeckContext, still } from "./motion";
-import { relief, type Relief } from "./relief";
+import { ICE } from "./notes";
+import { lit, relief, type Relief } from "./relief";
 
-export interface Ink { color: string; share: number }
+const LINE = "#182D70";
+
 interface Props {
   glyph: string;
-  inks: Ink[];
-  /** Height in px. Left out, it fills the box it is in. */
-  height?: number;
+  /** Colour of the light on the sign. */
+  light?: string;
   /** Size of the sign as a part of the box, and its centre as a part of the width and height. */
   size?: number;
   x?: number;
   y?: number;
   gap?: number;
+  /** Keeps the sign below the status bar of the phone. */
+  below?: boolean;
   /** Lines dissolve towards this side, where text sits. */
   fade?: "bottom" | "left";
   /** Sways with swiping, gives way under a finger and ripples after a tap. */
@@ -46,20 +49,18 @@ function push(c: Cloth, x: number, y: number): number {
   return up;
 }
 
-function draw(el: HTMLCanvasElement, p: Props, at: Relief, width: number, height: number, c: Cloth) {
+function draw(el: HTMLCanvasElement, p: Props, at: Relief, shine: HTMLCanvasElement, width: number, height: number, c: Cloth) {
   const g = el.getContext("2d")!;
   const dpr = el.width / width, gap = p.gap ?? 4.6;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.clearRect(0, 0, width, height);
-  const total = p.inks.reduce((s, i) => s + i.share, 0) || 1;
   const rows = Math.ceil(height / gap) + 6;
+  g.fillStyle = LINE;
   const [bl, bt, br, bb] = at.box;
   const step = c.quick ? 5 : 2.5;
   const moving = c.ripples.length > 0 || Math.abs(c.finger.press) > 0.01;
   for (let r = -3; r < rows; r++) {
     const base = r * gap;
-    let left = ((r + 3.5) / (rows + 3)) * total;
-    g.fillStyle = (p.inks.find((i) => (left -= i.share) <= 0) ?? p.inks.at(-1)!).color;
     const top: number[] = [], bottom: number[] = [], xs: number[] = [];
     for (let x = -4; x <= width + 4; x += step) {
       const a = x / 58 + base / 41 + c.phase, b = x / 31 - base / 23 - c.phase * 1.6;
@@ -79,6 +80,12 @@ function draw(el: HTMLCanvasElement, p: Props, at: Relief, width: number, height
     for (let i = xs.length - 1; i >= 0; i--) g.lineTo(xs[i]!, bottom[i]!);
     g.fill();
   }
+  // The light only falls on what is drawn.
+  g.globalCompositeOperation = "source-atop";
+  g.globalAlpha = Math.min(1, Math.max(0, c.rise));
+  g.drawImage(shine, 0, -gap * c.rise, width, height);
+  g.globalAlpha = 1;
+  g.globalCompositeOperation = "source-over";
   if (!p.fade) return;
   const mist = p.fade === "left" ? g.createLinearGradient(width * 0.86, 0, width * GONE, 0) : g.createLinearGradient(0, height * 0.5, 0, height);
   // Eased like light falling off, so no edge is visible.
@@ -94,18 +101,19 @@ export function Engraving(p: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const cloth = useRef<Cloth>({ phase: 0.6, rise: 0, sway: 0, quick: false, finger: { x: 0, y: 0, press: 0 }, ripples: [] });
   const wake = useRef(() => {});
+  const middle = useRef(0.5);
   const deck = useContext(DeckContext);
   const key = JSON.stringify({ ...p, beat: undefined });
 
   useEffect(() => {
     const el = ref.current!, c = cloth.current, calm = still() || !p.alive;
-    let frame = 0, gone = false, at: Relief | null = null, width = 0, height = 0, before = 0;
-    let swaySpeed = 0, pressSpeed = 0, down = false;
+    let frame = 0, gone = false, at: Relief | null = null, shine: HTMLCanvasElement | null = null, width = 0, height = 0, before = 0;
+    let swaySpeed = 0, pressSpeed = 0, down = false, seen = true;
     if (calm) c.rise = 1;
 
     const step = (now: number) => {
       frame = 0;
-      if (!at || gone) return;
+      if (!at || !shine || gone) return;
       const dt = Math.min(0.032, (now - before) / 1000 || 0.016);
       before = now;
       if (!calm) {
@@ -121,10 +129,16 @@ export function Engraving(p: Props) {
         c.ripples = c.ripples.filter((r) => r.age < 2);
       }
       c.quick = Math.abs(swaySpeed) > 25;
-      draw(el, p, at, width, height, c);
-      const busy = !calm && (c.rise < 1 || down || c.ripples.length > 0
+      draw(el, p, at, shine, width, height, c);
+      const busy = !calm && seen && (c.rise < 1 || down || c.ripples.length > 0
         || Math.abs(c.sway) + Math.abs(swaySpeed) > 0.05 || Math.abs(c.finger.press) + Math.abs(pressSpeed) > 0.02);
       if (busy) ask();
+    };
+    /** A sign on another page rests, and rises again when its page comes in. */
+    const look = () => {
+      const box = el.getBoundingClientRect();
+      seen = box.right > 0 && box.left < innerWidth;
+      if (!seen) { c.sway = swaySpeed = 0; c.ripples = []; }
     };
     const ask = () => { if (!frame) { if (performance.now() - before > 100) before = 0; frame = requestAnimationFrame(step); } };
     wake.current = ask;
@@ -135,13 +149,17 @@ export function Engraving(p: Props) {
       const dpr = Math.min(3, devicePixelRatio);
       el.width = Math.round(width * dpr);
       el.height = Math.round(height * dpr);
-      at = relief(p.glyph, (p.size ?? 0.9) * Math.min(height, width * 1.02), width, height, p.x ?? 0.5, p.y ?? 0.5);
-      draw(el, p, at, width, height, c);
+      const bar = p.below ? parseFloat(getComputedStyle(el).scrollMarginTop) || 0 : 0, room = height - bar;
+      middle.current = (bar + room * (p.y ?? 0.5)) / height;
+      at = relief(p.glyph, (p.size ?? 0.9) * Math.min(room, width * 1.02), width, height, p.x ?? 0.5, middle.current);
+      shine = lit(at, width, height, p.light ?? ICE);
+      look();
+      draw(el, p, at, shine, width, height, c);
       ask();
     };
     const onDeck = (_: number, moved: number) => {
-      const box = el.getBoundingClientRect();
-      if (box.right < -40 || box.left > innerWidth + 40) return;
+      look();
+      if (!seen) return;
       swaySpeed += Math.max(-60, Math.min(60, moved * 900));
       ask();
     };
@@ -179,10 +197,10 @@ export function Engraving(p: Props) {
     if (first.current) { first.current = false; return; }
     if (still() || !p.alive) return;
     const c = cloth.current, w = ref.current!.clientWidth, h = ref.current!.clientHeight;
-    c.ripples = [...c.ripples.slice(-2), { x: w * (p.x ?? 0.5), y: h * (p.y ?? 0.5), age: 0 }];
+    c.ripples = [...c.ripples.slice(-2), { x: w * (p.x ?? 0.5), y: h * middle.current, age: 0 }];
     wake.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.beat]);
 
-  return <canvas ref={ref} className={p.alive ? "engraving alive" : "engraving"} style={p.height ? { height: p.height } : undefined} aria-hidden="true" />;
+  return <canvas ref={ref} className={p.alive ? "engraving alive" : "engraving"} aria-hidden="true" />;
 }

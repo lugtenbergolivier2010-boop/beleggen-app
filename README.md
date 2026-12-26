@@ -12,12 +12,18 @@ A small app for an iPhone home screen that follows one person's stocks and ETFs 
 
 ## Prices
 
+One free Twelve Data key is enough for US listings. A Finnhub key makes them faster.
+
 | What | Source | How often |
 | --- | --- | --- |
-| US-listed prices | Finnhub, free key | on opening, and every minute while the app is visible and New York is open |
-| Daily closes of US listings and the world fund | Twelve Data, free key, 8 requests a minute | once a day per ticker, from the last stored day |
+| Current US prices | Finnhub, free key, if there is one | on opening, and every minute while the app is visible and New York is open |
+| US prices by the minute, for the past week | Twelve Data, free key | on opening, and every ten minutes while New York is open |
+| Daily closes of US listings and the world fund | Twelve Data, free key | once a day per ticker, from the last stored day |
+| Five years of closes, splits worked in | Twelve Data, free key | when a share is opened. Kept in memory only |
 | Amsterdam and Xetra | entered by hand, starting with the price paid | when you like |
-| Dollars per euro | European Central Bank | once a day |
+| Dollars per euro | European Central Bank | on opening, and once more after the rate of the day appears |
+
+Twelve Data allows 8 free requests a minute and 800 a day. `Budget` in `refresh.ts` counts them, and the rest follows a minute later.
 
 When a source fails, the last stored price stays with its date. A holding without a price is left out of the total and named above it. EODHD does list European exchanges, but its answers cannot be read by a web page (no CORS header), so it is not used.
 
@@ -25,13 +31,15 @@ When a source fails, the last stored price stays with its date. A holding withou
 
 - Listings: United States (USD), Amsterdam and Xetra (EUR).
 - Fees are entered in euros. Dividends are entered as received, after tax.
-- Splits are entered by hand. The closes used are not adjusted for splits.
-- Weekday counting ignores market holidays.
+- Splits are entered by hand. The closes used for your money are not adjusted for splits.
+- Market holidays count as weekdays, in charts too.
 - Cash at the broker is not followed: money counts from the moment something is bought.
 
 ## Look
 
-The screens borrow from banknotes: `Engraving.tsx` draws a currency sign with fine lines only, each holding is a note in its own colour whose height follows its share, and `Coins.tsx` shows the portfolio as a pile. `Deck.tsx` puts the pages of a screen side by side; charts, notes and coins follow its position while swiping. Everything stands still when the phone asks for reduced motion.
+Black and deep navy, borrowed from banknotes. `Engraving.tsx` draws a currency sign with fine lines only. Each holding is a note whose height follows its share, with a light of its own that its coins share. Green and red are kept for gain and loss.
+
+`Deck.tsx` puts the pages of a screen side by side; charts, notes and coins follow its position while swiping. `Chart.tsx` holds the words and buttons of a chart, `plot.ts` draws it. `Coins.tsx` shows the portfolio as a pile. Everything stands still when the phone asks for reduced motion.
 
 ## Layout
 

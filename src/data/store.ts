@@ -3,17 +3,25 @@ import type { Keys, MarketData, UserData } from "../types";
 import { parseUserData } from "./backup";
 
 const noUser = (): UserData => ({ version: 1, instruments: {}, txs: [], manual: {} });
-const noMarket = (): MarketData => ({ quotes: {}, history: {}, fetched: {}, usdPerEur: {} });
+const noMarket = (): MarketData => ({ quotes: {}, history: {}, minutes: {}, fetched: {}, usdPerEur: {} });
 
-export interface State { user: UserData; market: MarketData; keys: Keys; problems: string[]; busy: boolean; saveFailed: boolean }
+export interface State {
+  user: UserData; market: MarketData; keys: Keys;
+  problems: string[];
+  busy: boolean;
+  /** More prices follow when the free requests allow it. */
+  waiting: boolean;
+  saveFailed: boolean;
+}
 
 const NAMES = { user: "beleggen.user", market: "beleggen.market", keys: "beleggen.keys" } as const;
 
 function read<T>(name: string, fallback: T, parse: (s: string) => T): T {
-  const text = localStorage.getItem(name);
+  let text: string | null = null;
+  try { text = localStorage.getItem(name); } catch { /* storage is switched off, saving will say so */ }
   if (!text) return fallback;
   try { return parse(text); } catch {
-    localStorage.setItem(`${name}.unreadable`, text); // never overwrite what cannot be read
+    try { localStorage.setItem(`${name}.unreadable`, text); } catch { /* full */ } // never overwrite what cannot be read
     return fallback;
   }
 }
@@ -22,7 +30,7 @@ let state: State = {
   user: read(NAMES.user, noUser(), parseUserData),
   market: read(NAMES.market, noMarket(), (s) => ({ ...noMarket(), ...JSON.parse(s) as MarketData })),
   keys: read(NAMES.keys, { finnhub: "", twelve: "" }, (s) => JSON.parse(s) as Keys),
-  problems: [], busy: false, saveFailed: false,
+  problems: [], busy: false, waiting: false, saveFailed: false,
 };
 
 const listeners = new Set<() => void>();

@@ -10,4 +10,4 @@ export const tx = (t: Partial<Tx>): Tx =>
 export const user = (txs: Tx[]): UserData =>
   ({ version: 1, instruments: { [usd.id]: usd, [eur.id]: eur }, txs, manual: {} });
 export const market = (m: Partial<MarketData> = {}): MarketData =>
-  ({ quotes: {}, history: {}, fetched: {}, usdPerEur: {}, ...m });
+  ({ quotes: {}, history: {}, minutes: {}, fetched: {}, usdPerEur: {}, ...m });
