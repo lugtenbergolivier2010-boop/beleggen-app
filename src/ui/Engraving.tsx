@@ -1,9 +1,9 @@
 import { useContext, useEffect, useRef } from "react";
 import { DeckContext, still } from "./motion";
-import { ICE } from "./notes";
+import { COPPER } from "./notes";
 import { lit, relief, type Relief } from "./relief";
 
-const LINE = "#182D70";
+const LINE = "#3354C4";
 
 interface Props {
   glyph: string;
@@ -148,7 +148,7 @@ export function Engraving(p: Props) {
       el.height = Math.round(height * dpr);
       const y = p.y ?? 0.5;
       at = relief(p.glyph, (p.size ?? 0.9) * Math.min(height, width * 1.02), width, height, p.x ?? 0.5, y);
-      shine = lit(at, width, height, p.light ?? ICE);
+      shine = lit(at, width, height, p.light ?? COPPER);
       look();
       draw(el, p, at, shine, width, height, c);
       ask();

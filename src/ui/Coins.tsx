@@ -10,7 +10,7 @@ type Tilt = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<
 function paint(g: CanvasRenderingContext2D, c: Coin) {
   g.save();
   g.translate(c.x, c.y);
-  g.fillStyle = "#0F2468";
+  g.fillStyle = "#1B3AA6";
   g.beginPath(); g.arc(0, 0, c.r - 0.6, 0, 7); g.fill();
   g.strokeStyle = c.color;
   g.lineWidth = 1.5; g.beginPath(); g.arc(0, 0, c.r - 1.4, 0, 7); g.stroke();

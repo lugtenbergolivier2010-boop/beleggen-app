@@ -26,14 +26,14 @@ const arches = [58, 47, 36].map((r) => `M${W * 0.5 - r},${H}V${H - 58}a${r},${r}
 const ROSETTE = rosette(W * 0.236, H * 0.5, 50, 8, 7), BAND = band(H * 0.5, 34, 9);
 
 /** A made-up banknote: an arch, a rosette and a band of lines. It is no copy of a real one. */
-export function Bill({ mark, className = "" }: { mark: string; className?: string }) {
-  const id = useId();
+export function Bill({ mark, copper, className = "" }: { mark: string; copper?: boolean; className?: string }) {
+  const id = useId(), [a, b, c, line, ink] = copper ? ["#F7B48C", "#D9804F", "#A9552C", "#5A2509", "#3A1604"] : ["#5B82F0", "#3459C8", "#2343A4", "#BCD0FF", "#EAF1FF"];
   return (
     <svg className={`paper ${className}`} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
-      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3A62CC" /><stop offset=".62" stopColor="#2445A0" /><stop offset="1" stopColor="#15307C" /></linearGradient></defs>
-      <rect x=".5" y=".5" width={W - 1} height={H - 1} rx="13" fill={`url(#${id})`} stroke="#5C7BD0" strokeOpacity=".6" />
-      <g fill="none" stroke="#9DB7FF" strokeWidth=".7"><path d={BAND} opacity=".5" /><path d={ROSETTE} opacity=".7" /><path d={arches} opacity=".6" /></g>
-      <g fill="#DCE8FF" fontWeight="750" className="wide"><text x="15" y="25" fontSize="20">{mark}</text><text x={W - 16} y={H - 14} fontSize="19" textAnchor="end">{mark}</text><text x={W - 16} y="27" fontSize="24" textAnchor="end">{mark}</text></g>
+      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={a} /><stop offset=".62" stopColor={b} /><stop offset="1" stopColor={c} /></linearGradient></defs>
+      <rect x=".5" y=".5" width={W - 1} height={H - 1} rx="13" fill={`url(#${id})`} stroke={line} strokeOpacity=".5" />
+      <g fill="none" stroke={line} strokeWidth=".7"><path d={BAND} opacity=".5" /><path d={ROSETTE} opacity=".7" /><path d={arches} opacity=".6" /></g>
+      <g fill={ink} fontWeight="750" className="wide"><text x="15" y="25" fontSize="20">{mark}</text><text x={W - 16} y={H - 14} fontSize="19" textAnchor="end">{mark}</text><text x={W - 16} y="27" fontSize="24" textAnchor="end">{mark}</text></g>
     </svg>
   );
 }

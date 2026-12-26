@@ -1,8 +1,9 @@
 import type { Currency, UserData } from "../types";
 
-/** Notes and coins are deep navy, and each holding has its own light on them. Green and red are left out: those mean gain and loss. */
-const LIGHTS = ["#DCE8FF", "#FF8B3D", "#4EA8FF", "#35D0C6", "#FF8CC6"];
-export const ICE = LIGHTS[0]!;
+/** The one colour that stands out from black and blue: the copper of the euro cents. For the sign, the coin and the main button. */
+export const COPPER = "#F2A274";
+/** Each holding has its own light, in tints of copper and blue. Green and red are left out: those mean gain and loss. */
+const LIGHTS = [COPPER, "#DCE8FF", "#5AA8FF", "#FFDCC6", "#8FA6F0"];
 
 /** By order of first purchase, so a holding keeps its light. */
 export const lightOf = (user: UserData, id: string): string => {

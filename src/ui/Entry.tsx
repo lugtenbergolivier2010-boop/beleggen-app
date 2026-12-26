@@ -95,7 +95,7 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
       <form ref={form} className="entry" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <Deck id={`entry ${visit}`} mark={mark} light={light} names={["What", "How much"]} go={goTo} head={
       <header className={`preview ${total === null ? "" : "ready"}`}>
-        <Bill mark="€" className="left" /><Bill mark={mark} className="right" />
+        <Bill mark="€" className="left" /><Bill mark={mark} copper className="right" />
         <div className="card receipt">
           <Engraving alive beat={`${now.instrument.ticker} ${total} ${d.type}`} glyph={mark} light={light} size={0.96} x={0.809} fade="left" />
           <h1>{now.instrument.ticker || `New ${NOUN[d.type]}`}</h1>

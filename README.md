@@ -38,7 +38,7 @@ When a source fails, the last stored price stays with its date. A holding withou
 
 ## Look
 
-Black and deep navy, borrowed from banknotes. `Engraving.tsx` draws a currency sign with fine lines only. Each holding is a note whose height follows its share, with a light of its own that its coins share. Green and red are kept for gain and loss.
+Black for the ground, blue for the surfaces and copper, from the euro cents, for about a tenth: the sign, the coin, the main button and the open tab. Sizes follow the tokens at the top of `styles.css`. `Engraving.tsx` draws a currency sign with fine lines only. Each holding is a note whose height follows its share, with a light of its own, in tints of copper and blue, that its coins share. Green and red are kept for gain and loss.
 
 `Deck.tsx` puts the pages of a screen side by side; charts, notes and coins follow its position while swiping. `Chart.tsx` holds the words and buttons of a chart, `plot.ts` draws it. `Coins.tsx` shows the portfolio as a pile. Everything stands still when the phone asks for reduced motion.
 
