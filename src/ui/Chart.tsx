@@ -32,13 +32,13 @@ const choose = (r: Range) => { chosen = r; try { localStorage.setItem(KEY, r); }
 const gainOf = (m: Moment) => m.main - m.other;
 
 /** The gain over a range as a small line, so each button shows what it opens. */
-export function Spark({ view, w: W = 40, h: H = 14 }: { view: View; w?: number; h?: number }) {
+export function Spark({ view, w: W = 40, h: H = 14, area }: { view: View; w?: number; h?: number; area?: boolean }) {
   const m = view.moments, every = Math.ceil(m.length / W);
   const points = m.filter((_, i) => (m.length - 1 - i) % every === 0);
   const gains = points.map(gainOf), low = Math.min(...gains), high = Math.max(...gains);
   const x0 = points[0]!.x, wide = points.at(-1)!.x - x0 || 1, tall = high - low || 1;
   const d = points.map((p, i) => `${i ? "L" : "M"}${(((p.x - x0) / wide) * W).toFixed(1)},${(1 + (1 - (gains[i]! - low) / tall) * (H - 2)).toFixed(1)}`).join("");
-  return <svg className={direction(gainOf(m.at(-1)!))} width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true"><path d={d} /></svg>;
+  return <svg className={direction(gainOf(m.at(-1)!))} width={W} height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={area ? "none" : undefined} aria-hidden="true">{area && <path className="area" d={`${d}L${W},${H + 60}L0,${H + 60}Z`} />}<path d={d} /></svg>;
 }
 
 export function Chart(p: Props) {

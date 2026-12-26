@@ -26,8 +26,8 @@ const arches = [58, 47, 36].map((r) => `M${W * 0.5 - r},${H}V${H - 58}a${r},${r}
 const ROSETTE = rosette(W * 0.236, H * 0.5, 50, 8, 7), BAND = band(H * 0.5, 34, 9);
 
 /** A made-up banknote: an arch, a rosette and a band of lines. It is no copy of a real one. */
-export function Bill({ mark, coral, className = "" }: { mark: string; coral?: boolean; className?: string }) {
-  const id = useId(), [a, b, c, line, ink] = coral ? ["#FF7A5E", "#FF4F38", "#D92E1C", "#5A2509", "#3A1604"] : ["#5B82F0", "#3459C8", "#2343A4", "#BCD0FF", "#EAF1FF"];
+export function Bill({ mark, aqua, className = "" }: { mark: string; aqua?: boolean; className?: string }) {
+  const id = useId(), [a, b, c, line, ink] = aqua ? ["#C2FFF8", "#5CF5E6", "#22D9CB", "#00251F", "#00251F"] : ["#5B82F0", "#3459C8", "#2343A4", "#BCD0FF", "#EAF1FF"];
   return (
     <svg className={`paper ${className}`} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
       <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={a} /><stop offset=".62" stopColor={b} /><stop offset="1" stopColor={c} /></linearGradient></defs>

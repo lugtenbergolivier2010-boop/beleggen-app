@@ -1,9 +1,9 @@
 import { useContext, useEffect, useRef } from "react";
 import { DeckContext, still } from "./motion";
-import { CORAL } from "./notes";
+import { AQUA } from "./notes";
 import { lit, relief, type Relief } from "./relief";
 
-const LINE = "#3354C4";
+const LINE = "#4F7DFF";
 
 interface Props {
   glyph: string;
@@ -150,10 +150,11 @@ export function Engraving(p: Props) {
       el.width = Math.round(width * dpr);
       el.height = Math.round(height * dpr);
       const room = p.above ? (el.nextElementSibling as HTMLElement).offsetTop : height;
-      const y = middle.current = p.above ? (room / height) * 0.52 : p.y ?? 0.5;
-      const full = (p.size ?? 0.9) * Math.min(p.above ? (room - 34) * 1.45 : height, width * 1.02);
+      const lid = p.above ? Math.max(0, parseFloat(getComputedStyle(el.parentElement!).paddingTop) - 21) : 0;
+      const y = middle.current = p.above ? (lid + (room - lid) * 0.52) / height : p.y ?? 0.5;
+      const full = (p.size ?? 0.9) * Math.min(p.above ? (room - lid - 26) * 1.45 : height, width * 1.02);
       at = relief(p.glyph, full, width, height, p.x ?? 0.5, y);
-      shine = lit(at, width, height, p.light ?? CORAL);
+      shine = lit(at, width, height, p.light ?? AQUA);
       look();
       draw(el, p, at, shine, width, height, c);
       ask();

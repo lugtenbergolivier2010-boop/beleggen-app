@@ -7,9 +7,9 @@ export const COIN = 15;
 const SIDE = 21, TOP = 50, BOTTOM = 44, DATES = 20;
 const ZOOM = 0.75, NUDGE = 0.35; // seconds
 const HATCH = 4;
-const INK = "#FFFFFF", SOFT = "#A7B1C8";
+const INK = "#FFFFFF", SOFT = "#C9D6FF";
 /** Gain and loss, also told apart by most people who cannot see red and green. The same as in styles.css. */
-export const GOOD = "#56E39F", BAD = "#FF7AC8";
+export const GOOD = "#7DFFB0", BAD = "#FFB38A";
 
 export interface Domain { x0: number; x1: number; y0: number; y1: number; /** Latest value: zooming keeps an eye on it. */ now: number }
 

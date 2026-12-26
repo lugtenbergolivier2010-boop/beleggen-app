@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { amount, check, currencyOf, idOf, needsPrice, needsQty, type Draft, type Errors } from "../calc/entry";
 import { valueOn } from "../calc/time";
 import { refresh } from "../data/live";
@@ -7,10 +7,12 @@ import { patchUser, type State } from "../data/store";
 import type { TxType } from "../types";
 import { go } from "./App";
 import { Deck } from "./Deck";
+import { Big } from "./Big";
 import { Bill, KindArt } from "./Bill";
 import { Engraving } from "./Engraving";
 import { Icon, type IconName } from "./Icon";
 import { say } from "./toast";
+import { still } from "./motion";
 import { cash, count, day, rate } from "./format";
 import { lightOf } from "./notes";
 
@@ -41,6 +43,8 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
     name: known?.name ?? "", date: today, qty: "", price: "", fx: "", fee: "" });
   const [shown, setShown] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
+  /** Set once saved, with the amount that flies off. */
+  const [sent, setSent] = useState<{ total: number | null } | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const [goTo, setGoTo] = useState<{ page: number }>();
   const [visit] = useState(() => ++visits); // each visit starts at the first page
@@ -50,7 +54,10 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
   const filled: Draft = { ...d, fx: d.fx || (ecb ? rate(ecb) : "") };
   const now = check(filled, state.user, today);
   const existing = state.user.instruments[idOf(d)];
-  const total = amount(now.tx, now.errors);
+  const total = sent ? sent.total : amount(now.tx, now.errors);
+  // How much of what is needed is filled in, from 0 to 1.
+  const asked: (keyof Draft)[] = ["ticker", ...(needsQty(d.type) ? ["qty" as const] : []), ...(needsPrice(d.type) ? ["price" as const] : [])];
+  const full = asked.filter((k) => d[k] && !now.errors[k]).length / asked.length;
   const change = (k: keyof Draft) => (e: { target: { value: string } }) => { setD({ ...d, [k]: e.target.value }); setShown({ ...shown, [k]: undefined }); };
 
   const fail = (errors: Errors) => {
@@ -60,6 +67,7 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
     form.current?.querySelector<HTMLElement>(`[name=${name}]`)?.focus({ preventScroll: true });
   };
   const save = async () => {
+    if (sent) return;
     if (Object.keys(now.errors).length > 0) return fail(now.errors);
     if (!existing && d.market === "US" && state.keys.finnhub) {
       setBusy(true);
@@ -67,6 +75,7 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
       catch (e) { if (e instanceof SourceError && e.problem === "unknown") { setBusy(false); return fail({ ticker: "Not a US ticker. Check it at your broker." }); } }
       setBusy(false);
     }
+    setSent({ total });
     const tx = { ...now.tx, id: crypto.randomUUID(), createdAt: Date.now() };
     const id = now.instrument.id;
     // Without a price source, the price just paid is the latest one known.
@@ -75,7 +84,8 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
     void navigator.storage?.persist?.();
     void refresh();
     say(`${NOUN[tx.type][0]!.toUpperCase()}${NOUN[tx.type].slice(1)} saved: ${now.instrument.ticker}`);
-    go("");
+    const here = location.hash;
+    setTimeout(() => { if (location.hash === here) go(""); }, still() ? 0 : 460);
   };
 
   const light = lightOf(state.user, now.instrument.id);
@@ -93,16 +103,16 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
 
   return (
       <form ref={form} className="entry" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <Deck id={`entry ${visit}`} mark={mark} light={light} names={["What", "How much"]} go={goTo} head={
-      <header className={`preview ${total === null ? "" : "ready"}`}>
-        <Bill mark="€" className="left" /><Bill mark={mark} coral className="right" />
+      <Deck id={`entry ${visit}`} mark={mark} names={["What", "How much"]} go={goTo} head={
+      <header className={`preview ${sent ? "sent" : ""}`} style={{ "--full": full } as CSSProperties}>
+        <Bill mark="€" className="left" /><Bill mark={mark} aqua className="right" />
         <div className="card receipt">
           <Engraving alive beat={`${now.instrument.ticker} ${total} ${d.type}`} glyph={mark} light={light} size={0.96} x={0.809} fade="left" />
           <h1>{now.instrument.ticker || `New ${NOUN[d.type]}`}</h1>
           <p className="what">{now.instrument.ticker && `${NOUN[d.type][0]!.toUpperCase()}${NOUN[d.type].slice(1)}, `}{d.date && day(d.date)}</p>
-          <p className="sum" aria-live="polite">{d.type === "split" ? <span>Changes your shares, not your money</span> : <>
+          <div className="sum">{d.type === "split" ? <span>Changes your shares, not your money</span> : <>
             <span>{needsQty(d.type) && priced ? `${count(now.tx.qty)} × ${cash(now.tx.price, now.instrument.currency)}` : d.type === "sell" || d.type === "dividend" ? "Received" : "Paid"}</span>
-            <b className={total === null ? "blank" : ""}>{cash(total ?? 0)}</b></>}</p>
+            <span className={total === null ? "blank" : ""}><Big value={total ?? 0} /></span></>}</div>
         </div>
       </header>}>
         <>

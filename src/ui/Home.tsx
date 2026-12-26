@@ -2,7 +2,8 @@ import type { Portfolio } from "../calc/portfolio";
 import { latest, usMarketOpen } from "../calc/time";
 import { refresh } from "../data/live";
 import type { State } from "../data/store";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
+import { Icon } from "./Icon";
 import { Chart, Spark } from "./Chart";
 import { Engraving } from "./Engraving";
 import { Big } from "./Big";
@@ -33,6 +34,14 @@ const Stat = ({ name, gain, part }: { name: string; gain: number | null; part: n
   <p className="stat"><span>{name}</span><b className={direction(gain)}>{signedCash(gain)}</b><span className={direction(gain)}>{signedPct(part)}</span></p>
 );
 
+/** The largest holdings, each as wide as its share. */
+function Owned({ p }: { p: Portfolio }) {
+  return <ul className="owned">{p.open.slice(0, 3).map((h) => (
+    <li key={h.instrument.id} style={{ "--w": Math.max(0.16, h.weight ?? 0) } as CSSProperties}><a href={`#/holding/${encodeURIComponent(h.instrument.id)}`}>
+      <b translate="no">{h.instrument.ticker}</b><span className="of">{h.weight !== null && `${Math.round(h.weight * 100)}%`}</span>
+      <span className="is">{cash(h.value)}</span><span className={`mv ${direction(h.unrealized)}`}>{signedPct(h.gainPct)}</span></a></li>))}</ul>;
+}
+
 export function Home({ p, state, today }: { p: Portfolio; state: State; today: string }) {
   const { views } = useViews(state, today);
   const [goTo, setGoTo] = useState<{ page: number }>();
@@ -41,8 +50,9 @@ export function Home({ p, state, today }: { p: Portfolio; state: State; today: s
       <div className="card art"><Engraving alive glyph="€" above size={0.84} fade="bottom" />
         <h1>Add your first purchase</h1>
         <p>Enter what you bought, how many shares and the price you paid.</p></div>
-      <a className="button" href="#/add">Add purchase</a>
-      <p className="small">It stays on this phone. Have a backup? <a href="#/settings">Restore it</a></p>
+      <div className="doors"><a className="door main" href="#/add"><Icon name="add" size={34} /><b>Add purchase</b></a>
+        <a className="door" href="#/settings"><b>Restore</b><span>from a backup</span></a><a className="door" href="#/settings"><b>Prices</b><span>add your free key</span></a></div>
+      <p className="small">It stays on this phone.</p>
       <Disclaimer />
     </section>
   );
@@ -67,7 +77,8 @@ export function Home({ p, state, today }: { p: Portfolio; state: State; today: s
           </div>
           <Notices p={p} state={state} />
           {recent && <button type="button" className="glance" onClick={() => setGoTo({ page: 1 })}>
-            <span>{recent.fresh ? "Since your first purchase" : "The past month"}</span><Spark view={recent} w={306} h={55} /></button>}
+            <span>{recent.fresh ? "Since your first purchase" : "The past month"}</span><Spark view={recent} w={390} h={55} area /></button>}
+          <Owned p={p} />
         </div>
       </div>
       <Chart title="Your money over time" kind="money" views={views} txs={state.user.txs} empty={whyEmpty(state, us)} missing={whyMissing(state, views, us)} />

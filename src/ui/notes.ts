@@ -1,9 +1,9 @@
 import type { Currency, UserData } from "../types";
 
-/** The one colour that stands out from black and blue: a bright coral. For the sign, the coin and the main button. */
-export const CORAL = "#FF654A";
-/** Each holding has its own light, in tints of coral and blue. Green and red are left out: those mean gain and loss. */
-const LIGHTS = [CORAL, "#DCE8FF", "#5AA8FF", "#FFA58F", "#8FA6F0"];
+/** The colour of the engraved signs. Pink is kept for what you can press or drag, see styles.css. */
+export const AQUA = "#5CF5E6";
+/** Each holding has its own light, in tints of blue, aqua and pink. Green and red are left out: those mean gain and loss. */
+const LIGHTS = [AQUA, "#DCE8FF", "#FF8FD2", "#8FB6FF", "#C9B8FF"];
 
 /** By order of first purchase, so a holding keeps its light. */
 export const lightOf = (user: UserData, id: string): string => {
