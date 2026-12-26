@@ -43,6 +43,12 @@ export function scale(d: Domain, w: number, h: number): Scale {
   };
 }
 
+/**
+ * How far to lift a view so that it ends at the latest value of a domain. Views count from their own start, but what
+ * prices did between any moment and now is the same in all of them: lifted like this, two ranges lie on top of each other.
+ */
+export const lift = (d: Domain, v: View): number => d.now - rise(v.moments.at(-1)!, "main");
+
 /** Height of the centre of a coin that lies on a line at `cx`: it rolls over tops and does not fall into cracks. */
 export function rest(cx: number, r: number, line: (px: number) => number): number {
   let y = Infinity;
@@ -110,7 +116,7 @@ export class Plot {
     const dt = Math.min(0.034, this.before ? (now - this.before) / 1000 : 0.016);
     this.before = now;
     if (this.e < 1) { this.e = Math.min(1, this.e + dt / this.time); if (this.e === 1) this.old = null; }
-    const s = scale(between(this.from, this.to, ease(this.e)), w, h);
+    const d = between(this.from, this.to, ease(this.e)), s = scale(d, w, h), up = lift(d, view);
     const goal = Math.min(s.right, Math.max(s.left, this.finger ?? (this.aimed === null ? s.right : s.x(this.aimed))));
     const was = this.coinX, arriving = this.arrived < 1;
     if (arriving) this.coinX = s.left + (goal - s.left) * this.arrived;
@@ -119,18 +125,18 @@ export class Plot {
       const go = (goal - was) * (1 - Math.exp(-dt * 10)), most = 1100 * dt;
       this.coinX = Math.abs(goal - was) < 0.3 ? goal : was + Math.max(-most, Math.min(most, go));
     }
-    const line = (px: number) => s.y(riseAt(view, s.t(px), "main"));
+    const line = (px: number) => s.y(riseAt(view, s.t(px), "main") + up);
     // Next to a cliff it may sink in a little, so it stays close to the value it stands for.
     const y = Math.max(rest(this.coinX, COIN, line), line(this.coinX) - COIN - 9) - 1;
     // One turn for each circumference travelled, and upright at the end of the line.
     this.coin.style.transform = `translate(${this.coinX - COIN}px, ${y - COIN}px) rotate(${still() ? 0 : (this.coinX - s.right) / COIN}rad)`;
-    this.draw(s, arriving);
+    this.draw(d, s, arriving);
     const busy = this.e < 1 || (!arriving && this.coinX !== goal);
     this.box.toggleAttribute("data-moving", this.e < 1 || arriving);
     if (busy) this.ask();
   }
 
-  private draw(s: Scale, arriving: boolean) {
+  private draw(d: Domain, s: Scale, arriving: boolean) {
     const g = this.canvas.getContext("2d")!, dpr = this.canvas.width / this.w;
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, this.w, this.h);
@@ -139,11 +145,11 @@ export class Plot {
     g.rect(s.left - 1, 0, (arriving ? this.coinX : s.right) - s.left + 2, this.h);
     g.clip();
     const k = this.old ? soft(this.e) : 1;
-    if (this.old && k < 1) this.layer(g, this.old, s, 1 - k, dpr);
-    this.layer(g, this.view!, s, k, dpr);
+    if (this.old && k < 1) this.layer(g, this.old, d, s, 1 - k, dpr);
+    this.layer(g, this.view!, d, s, k, dpr);
     g.restore();
     if (arriving) return;
-    const y = s.y(riseAt(this.view!, s.t(this.coinX), "main")), x = Math.round(this.coinX * dpr) / dpr;
+    const y = s.y(riseAt(this.view!, s.t(this.coinX), "main") + lift(d, this.view!)), x = Math.round(this.coinX * dpr) / dpr;
     if (this.coinX < s.right - 0.5) {
       // What came after the chosen moment steps back.
       g.globalCompositeOperation = "destination-out";
@@ -157,13 +163,14 @@ export class Plot {
     g.fillStyle = INK; g.beginPath(); g.arc(this.coinX, y, 3.5, 0, 7); g.fill();
   }
 
-  private layer(g: CanvasRenderingContext2D, v: View, s: Scale, alpha: number, dpr: number) {
+  private layer(g: CanvasRenderingContext2D, v: View, d: Domain, s: Scale, alpha: number, dpr: number) {
     if (alpha <= 0) return;
     g.globalAlpha = alpha;
+    const up = lift(d, v);
     // Engraved shading between both lines: what was won or lost.
     const won = new Path2D(), lost = new Path2D();
     for (let px = s.left + HATCH / 2; px < s.right; px += HATCH) {
-      const x = (Math.round(px * dpr) + 0.5) / dpr, t = s.t(px), a = s.y(riseAt(v, t, "main")), b = s.y(riseAt(v, t, "other"));
+      const x = (Math.round(px * dpr) + 0.5) / dpr, t = s.t(px), a = s.y(riseAt(v, t, "main") + up), b = s.y(riseAt(v, t, "other") + up);
       if (Math.abs(b - a) < 3.5) continue;
       const path = a < b ? won : lost, gap = Math.sign(b - a) * 2;
       path.moveTo(x, a + gap);
@@ -178,7 +185,7 @@ export class Plot {
       for (let i = 0; i < m.length; i++) {
         // Skip what lies left of the plot, up to the last point before it.
         if (i + 1 < m.length && s.x(m[i + 1]!.x) < s.left) continue;
-        path.lineTo(s.x(m[i]!.x), s.y(rise(m[i]!, which)));
+        path.lineTo(s.x(m[i]!.x), s.y(rise(m[i]!, which) + up));
       }
       return path;
     };
