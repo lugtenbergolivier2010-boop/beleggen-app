@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef } from "react";
 import { DeckContext, still } from "./motion";
-import { COPPER } from "./notes";
+import { CORAL } from "./notes";
 import { lit, relief, type Relief } from "./relief";
 
 const LINE = "#3354C4";
@@ -14,6 +14,8 @@ interface Props {
   x?: number;
   y?: number;
   gap?: number;
+  /** Puts the sign in the middle of the room above the words that follow, as large as fits there. */
+  above?: boolean;
   /** Lines dissolve towards this side, where text sits. */
   fade?: "bottom" | "left";
   /** Sways with swiping, gives way under a finger and ripples after a tap. */
@@ -70,7 +72,7 @@ function draw(el: HTMLCanvasElement, p: Props, at: Relief, shine: HTMLCanvasElem
       const bump = moving ? push(c, x, y) : 0;
       // Room to the next line, so thick lines never run into each other.
       const room = 1 + (6 / 41) * Math.cos(a) - (3 / 23) * Math.cos(b) + (lift - (inside ? at.hill(x, y + gap) * high : 0) + (moving ? bump - push(c, x, y + gap) : 0)) / gap;
-      const half = (0.28 + (inside ? at.edge(x, y - lift * 0.4) * c.rise * gap * 0.37 * Math.min(1.2, Math.max(0.35, room)) : 0) + Math.min(1.2, Math.abs(bump) * 0.04));
+      const half = (0.28 + (inside ? at.edge(x, y - lift * 0.4) * c.rise * gap * 0.43 * Math.min(1.2, Math.max(0.35, room)) : 0) + Math.min(1.2, Math.abs(bump) * 0.04));
       xs.push(x); top.push(y - lift - bump - half); bottom.push(y - lift - bump + half);
     }
     g.beginPath();
@@ -99,6 +101,7 @@ export function Engraving(p: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const cloth = useRef<Cloth>({ phase: 0.6, rise: 0, sway: 0, quick: false, finger: { x: 0, y: 0, press: 0 }, ripples: [] });
   const wake = useRef(() => {});
+  const middle = useRef(0.5);
   const deck = useContext(DeckContext);
   const key = JSON.stringify({ ...p, beat: undefined });
 
@@ -146,9 +149,11 @@ export function Engraving(p: Props) {
       const dpr = Math.min(3, devicePixelRatio);
       el.width = Math.round(width * dpr);
       el.height = Math.round(height * dpr);
-      const y = p.y ?? 0.5;
-      at = relief(p.glyph, (p.size ?? 0.9) * Math.min(height, width * 1.02), width, height, p.x ?? 0.5, y);
-      shine = lit(at, width, height, p.light ?? COPPER);
+      const room = p.above ? (el.nextElementSibling as HTMLElement).offsetTop : height;
+      const y = middle.current = p.above ? (room / height) * 0.52 : p.y ?? 0.5;
+      const full = (p.size ?? 0.9) * Math.min(p.above ? (room - 34) * 1.45 : height, width * 1.02);
+      at = relief(p.glyph, full, width, height, p.x ?? 0.5, y);
+      shine = lit(at, width, height, p.light ?? CORAL);
       look();
       draw(el, p, at, shine, width, height, c);
       ask();
@@ -193,7 +198,7 @@ export function Engraving(p: Props) {
     if (first.current) { first.current = false; return; }
     if (still() || !p.alive) return;
     const c = cloth.current, w = ref.current!.clientWidth, h = ref.current!.clientHeight;
-    c.ripples = [...c.ripples.slice(-2), { x: w * (p.x ?? 0.5), y: h * (p.y ?? 0.5), age: 0 }];
+    c.ripples = [...c.ripples.slice(-2), { x: w * (p.x ?? 0.5), y: h * middle.current, age: 0 }];
     wake.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.beat]);

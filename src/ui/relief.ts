@@ -28,7 +28,8 @@ export function relief(glyph: string, size: number, width: number, height: numbe
   g.font = `750 ${size / CELL}px "Archivo Variable", sans-serif`;
   g.textAlign = "center";
   const m = g.measureText(glyph);
-  g.fillText(glyph, w * x, h * y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+  // Centred on what is drawn, not on the room the font keeps around it.
+  g.fillText(glyph, w * x + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, h * y + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
   const rgba = g.getImageData(0, 0, w, h).data;
   const cover = new Float32Array(w * h);
   for (let i = 0; i < cover.length; i++) cover[i] = rgba[i * 4 + 3]! / 255;
@@ -43,7 +44,7 @@ export function relief(glyph: string, size: number, width: number, height: numbe
   return { box: [width * x - wide, mid - tall, width * x + wide, mid + tall], edge: at(blur(cover, w, h, 1)), hill: at(blur(blur(cover, w, h, r), w, h, r)), rim: at(blur(blur(cover, w, h, sharp), w, h, sharp)) };
 }
 
-/** The metal of the sign, darker on its body and bright where light falls from the top left, as a picture to lay over the lines. */
+/** The colour of the sign, brighter where light falls from the top left, as a picture to lay over the lines. */
 export function lit({ rim, hill, box: [l, t, r, b] }: Relief, width: number, height: number, color: string): HTMLCanvasElement {
   const w = Math.ceil(width / 2), h = Math.ceil(height / 2);
   const c = Object.assign(document.createElement("canvas"), { width: w, height: h });
@@ -55,8 +56,8 @@ export function lit({ rim, hill, box: [l, t, r, b] }: Relief, width: number, hei
     const px = x * 2, py = y * 2;
     if (px < l || px > r || py < t || py > b) { image.data[(y * w + x) * 4 + 3] = 0; continue; }
     const from = (f: Sampler, d: number) => Math.max(0, 1.5 * (f(px, py + d) - f(px, py - d)) + 0.8 * (f(px + d, py) - f(px - d, py)));
-    const light = Math.min(1, from(rim, 2) + 0.55 * from(hill, 3)), i = (y * w + x) * 4, dark = 0.7 + 0.3 * light, glare = 90 * Math.max(0, light - 0.6);
-    for (let k = 0; k < 3; k++) image.data[i + k] = image.data[i + k]! * dark + glare;
+    const light = Math.min(1, from(rim, 2) + 0.55 * from(hill, 3)), i = (y * w + x) * 4, glare = 110 * Math.max(0, light - 0.6);
+    for (let k = 0; k < 3; k++) image.data[i + k] = image.data[i + k]! + glare;
     image.data[i + 3] = 255 * Math.min(1, Math.max(light, 1.25 * rim(px, py)));
   }
   g.putImageData(image, 0, 0);

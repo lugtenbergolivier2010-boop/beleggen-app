@@ -9,7 +9,7 @@ const ZOOM = 0.75, NUDGE = 0.35; // seconds
 const HATCH = 4;
 const INK = "#FFFFFF", SOFT = "#A7B1C8";
 /** Gain and loss, also told apart by most people who cannot see red and green. The same as in styles.css. */
-export const GOOD = "#56E39F", BAD = "#FF4D6D";
+export const GOOD = "#56E39F", BAD = "#FF7AC8";
 
 export interface Domain { x0: number; x1: number; y0: number; y1: number; /** Latest value: zooming keeps an eye on it. */ now: number }
 

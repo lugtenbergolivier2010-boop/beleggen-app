@@ -38,7 +38,7 @@ export function Home({ p, state, today }: { p: Portfolio; state: State; today: s
   const [goTo, setGoTo] = useState<{ page: number }>();
   if (state.user.txs.length === 0) return (
     <section className="start">
-      <div className="card art"><Engraving alive glyph="€" size={0.9} x={0.618} y={0.36} fade="bottom" />
+      <div className="card art"><Engraving alive glyph="€" above size={0.84} fade="bottom" />
         <h1>Add your first purchase</h1>
         <p>Enter what you bought, how many shares and the price you paid.</p></div>
       <a className="button" href="#/add">Add purchase</a>
@@ -56,7 +56,7 @@ export function Home({ p, state, today }: { p: Portfolio; state: State; today: s
     <Deck id="home" names={["Today", "Growth", "Notes", "Coins", "Result"]} go={goTo}>
       <div className="today">
         <section className="card hero">
-          <Engraving alive glyph="€" size={0.86} x={0.618} y={0.382} fade="bottom" />
+          <Engraving alive glyph="€" above size={0.84} fade="bottom" />
           <h1>Your money today</h1>
           <Big value={p.value} />
         </section>
