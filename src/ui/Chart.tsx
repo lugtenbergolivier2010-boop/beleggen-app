@@ -32,8 +32,8 @@ const choose = (r: Range) => { chosen = r; try { localStorage.setItem(KEY, r); }
 const gainOf = (m: Moment) => m.main - m.other;
 
 /** The gain over a range as a small line, so each button shows what it opens. */
-function Spark({ view }: { view: View }) {
-  const W = 40, H = 14, m = view.moments, every = Math.ceil(m.length / W);
+export function Spark({ view, w: W = 40, h: H = 14 }: { view: View; w?: number; h?: number }) {
+  const m = view.moments, every = Math.ceil(m.length / W);
   const points = m.filter((_, i) => (m.length - 1 - i) % every === 0);
   const gains = points.map(gainOf), low = Math.min(...gains), high = Math.max(...gains);
   const x0 = points[0]!.x, wide = points.at(-1)!.x - x0 || 1, tall = high - low || 1;

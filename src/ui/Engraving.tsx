@@ -14,8 +14,6 @@ interface Props {
   x?: number;
   y?: number;
   gap?: number;
-  /** Keeps the sign below the status bar of the phone. */
-  below?: boolean;
   /** Lines dissolve towards this side, where text sits. */
   fade?: "bottom" | "left";
   /** Sways with swiping, gives way under a finger and ripples after a tap. */
@@ -101,7 +99,6 @@ export function Engraving(p: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
   const cloth = useRef<Cloth>({ phase: 0.6, rise: 0, sway: 0, quick: false, finger: { x: 0, y: 0, press: 0 }, ripples: [] });
   const wake = useRef(() => {});
-  const middle = useRef(0.5);
   const deck = useContext(DeckContext);
   const key = JSON.stringify({ ...p, beat: undefined });
 
@@ -149,9 +146,8 @@ export function Engraving(p: Props) {
       const dpr = Math.min(3, devicePixelRatio);
       el.width = Math.round(width * dpr);
       el.height = Math.round(height * dpr);
-      const bar = p.below ? parseFloat(getComputedStyle(el).scrollMarginTop) || 0 : 0, room = height - bar;
-      middle.current = (bar + room * (p.y ?? 0.5)) / height;
-      at = relief(p.glyph, (p.size ?? 0.9) * Math.min(room, width * 1.02), width, height, p.x ?? 0.5, middle.current);
+      const y = p.y ?? 0.5;
+      at = relief(p.glyph, (p.size ?? 0.9) * Math.min(height, width * 1.02), width, height, p.x ?? 0.5, y);
       shine = lit(at, width, height, p.light ?? ICE);
       look();
       draw(el, p, at, shine, width, height, c);
@@ -197,7 +193,7 @@ export function Engraving(p: Props) {
     if (first.current) { first.current = false; return; }
     if (still() || !p.alive) return;
     const c = cloth.current, w = ref.current!.clientWidth, h = ref.current!.clientHeight;
-    c.ripples = [...c.ripples.slice(-2), { x: w * (p.x ?? 0.5), y: h * middle.current, age: 0 }];
+    c.ripples = [...c.ripples.slice(-2), { x: w * (p.x ?? 0.5), y: h * (p.y ?? 0.5), age: 0 }];
     wake.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.beat]);

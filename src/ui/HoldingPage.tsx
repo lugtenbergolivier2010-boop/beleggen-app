@@ -52,7 +52,7 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
   return (
     <Deck id={`holding ${i.id}`} mark={sign[i.currency]} light={light} names={["The note", "Price", "Transactions", ...(asks ? ["Enter price"] : [])]}>
       <>
-      <NoteHead light={light} glyph={sign[i.currency]} height={284} size={0.62} y={0.34}>
+      <NoteHead light={light} glyph={sign[i.currency]} size={0.72} y={0.382}>
         <a className="back" href="#/">Portfolio</a>
         <h1 className={i.name.length > 24 ? "long" : undefined}>{i.name}</h1>
         <p><span translate="no">{i.id}</span>, {i.kind === "etf" ? "ETF" : "stock"}{h.weight !== null && `, ${pct(h.weight)} of your money`}</p>
@@ -89,7 +89,7 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
           </li>))}</ul>
         <div className="actions"><a className="button" href={`#/add/${encodeURIComponent(i.id)}`}>Add transaction</a></div>
       </>
-      {asks && <div className="soft"><div className="panel">
+      {asks && <div className="panel">
         <h2>Enter today’s price</h2>
         <p className="small">{us ? "Only needed while no price loads." : "There is no free price source for this exchange. Copy the price from your broker, once a month is enough."}</p>
         <form onSubmit={(e) => { e.preventDefault(); savePrice(); }}>
@@ -97,7 +97,7 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
             <input name="manual-price" inputMode="decimal" autoComplete="off" placeholder={h.price ? `${h.price.value.toFixed(2)}…` : "0.00…"} value={price} onChange={(e) => setPrice(e.target.value)} /></label>
           <button className="primary">Save price</button>
         </form>
-      </div></div>}
+      </div>}
     </Deck>
   );
 }

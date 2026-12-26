@@ -4,7 +4,7 @@ import { still } from "./motion";
 /** Radius of the coin on the line. */
 export const COIN = 15;
 /** Room around the lines: the page margin at the sides, the coin and a label above, a label below. */
-const SIDE = 20, TOP = 50, BOTTOM = 44, DATES = 20;
+const SIDE = 21, TOP = 50, BOTTOM = 44, DATES = 20;
 const ZOOM = 0.75, NUDGE = 0.35; // seconds
 const HATCH = 4;
 const INK = "#FFFFFF", SOFT = "#A7B1C8";

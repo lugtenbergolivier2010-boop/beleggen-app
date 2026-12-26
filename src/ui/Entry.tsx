@@ -7,11 +7,15 @@ import { patchUser, type State } from "../data/store";
 import type { TxType } from "../types";
 import { go } from "./App";
 import { Deck } from "./Deck";
-import { NoteHead } from "./NoteHead";
-import { cash, count, rate } from "./format";
-import { lightOf, sign } from "./notes";
+import { Bill, KindArt } from "./Bill";
+import { Engraving } from "./Engraving";
+import { Icon, type IconName } from "./Icon";
+import { say } from "./toast";
+import { cash, count, day, rate } from "./format";
+import { lightOf } from "./notes";
 
 const TYPES: [TxType, string][] = [["buy", "Buy"], ["sell", "Sell"], ["dividend", "Dividend"], ["split", "Split"], ["fee", "Fee"]];
+const NOUN: Record<TxType, string> = { buy: "purchase", sell: "sale", dividend: "dividend", split: "split", fee: "fee" };
 
 const MARKETS = [["US", "$ US"], ["AS", "€ Amsterdam"], ["XETRA", "€ Xetra"]] as const;
 const KINDS = [["stock", "Stock"], ["etf", "ETF"]] as const;
@@ -21,12 +25,12 @@ let visits = 0;
 /** Read out but not shown: the sign in the field already tells. */
 const Said = ({ children }: { children: string }) => <span className="hidden">, {children}</span>;
 
-function Pick({ name, label, options, value, onChange }:
-  { name: string; label: string; options: readonly (readonly [string, string])[]; value: string; onChange: (e: { target: { value: string } }) => void }) {
+function Pick({ name, label, options, value, onChange, art }:
+  { name: string; /** A drawing above or beside each choice. */ art?: (v: string) => ReactNode; label: string; options: readonly (readonly [string, string])[]; value: string; onChange: (e: { target: { value: string } }) => void }) {
   return (
     <fieldset><legend>{label}</legend>
-      <div className="pick">{options.map(([v, text]) => (
-        <label key={v}><input type="radio" name={name} value={v} checked={v === value} onChange={onChange} /><span>{text}</span></label>))}</div>
+      <div className={`pick by-${name}`}>{options.map(([v, text]) => (
+        <label key={v}><input type="radio" name={name} value={v} checked={v === value} onChange={onChange} /><span>{art?.(v)}{text}</span></label>))}</div>
     </fieldset>
   );
 }
@@ -70,6 +74,7 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
     patchUser((u) => ({ ...u, instruments: { ...u.instruments, [id]: now.instrument }, txs: [...u.txs, tx], manual: { ...u.manual, ...manual } }));
     void navigator.storage?.persist?.();
     void refresh();
+    say(`${NOUN[tx.type][0]!.toUpperCase()}${NOUN[tx.type].slice(1)} saved: ${now.instrument.ticker}`);
     go("");
   };
 
@@ -78,24 +83,31 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
     <label className={mark && "marked"}>{label}{hint && <small>{hint}</small>}
       {mark && <i aria-hidden="true">{mark}</i>}
       <input name={k} autoComplete="off" value={filled[k]} onChange={change(k)} aria-invalid={!!shown[k]} aria-describedby={shown[k] ? `${k}-error` : undefined} {...extra} />
-      {shown[k] && <span className="error" id={`${k}-error`}>{shown[k]}</span>}</label>
+      {shown[k] && <span className="error" id={`${k}-error`}><Icon name="alert" size={16} />{shown[k]}</span>}</label>
   );
   const number = { inputMode: "decimal" as const };
   const money = usd ? "in dollars" : "in euros";
 
+  const mark = usd ? "$" : "€", back = known ? `#/holding/${encodeURIComponent(known.id)}` : "#/";
+  const priced = now.tx.qty > 0 && now.tx.price > 0;
+
   return (
-    <div className="soft">
-      <form ref={form} noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <Deck id={`entry ${visit}`} mark={usd ? "$" : "€"} light={light} names={["What", "How much"]} go={goTo} head={
-      <NoteHead className="blank" light={light} glyph={usd ? "$" : "€"} height={150} beat={`${now.instrument.ticker} ${total} ${d.type}`}>
-        <a className="back" href={known ? `#/holding/${encodeURIComponent(known.id)}` : "#/"}>Cancel</a>
-        <h1>{now.instrument.ticker || "New note"}</h1>
-        <p aria-live="polite">{d.type === "split" ? "Changes your shares, not your money" : <><b className="paid">{total === null ? `${sign.EUR} …` : cash(total)}</b>
-          {d.type === "sell" || d.type === "dividend" ? "received" : "paid"}{needsQty(d.type) && now.tx.qty > 0 && now.tx.price > 0 && ` for ${count(now.tx.qty)} × ${cash(now.tx.price, now.instrument.currency)}`}</>}</p>
-      </NoteHead>}>
+      <form ref={form} className="entry" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <Deck id={`entry ${visit}`} mark={mark} light={light} names={["What", "How much"]} go={goTo} head={
+      <header className={`preview ${total === null ? "" : "ready"}`}>
+        <Bill mark="€" className="left" /><Bill mark={mark} className="right" />
+        <div className="card receipt">
+          <Engraving alive beat={`${now.instrument.ticker} ${total} ${d.type}`} glyph={mark} light={light} size={0.96} x={0.809} fade="left" />
+          <h1>{now.instrument.ticker || `New ${NOUN[d.type]}`}</h1>
+          <p className="what">{now.instrument.ticker && `${NOUN[d.type][0]!.toUpperCase()}${NOUN[d.type].slice(1)}, `}{d.date && day(d.date)}</p>
+          <p className="sum" aria-live="polite">{d.type === "split" ? <span>Changes your shares, not your money</span> : <>
+            <span>{needsQty(d.type) && priced ? `${count(now.tx.qty)} × ${cash(now.tx.price, now.instrument.currency)}` : d.type === "sell" || d.type === "dividend" ? "Received" : "Paid"}</span>
+            <b className={total === null ? "blank" : ""}>{cash(total ?? 0)}</b></>}</p>
+        </div>
+      </header>}>
         <>
         <div className="panel">
-          <Pick name="type" label="What happened" options={TYPES} value={d.type} onChange={change("type")} />
+          <Pick name="type" label="What happened" options={TYPES} value={d.type} onChange={change("type")} art={(v) => <Icon name={v as IconName} />} />
           {!known && <Pick name="market" label="Where it trades" options={MARKETS} value={d.market} onChange={change("market")} />}
           {!known && d.market !== "US" && <p className="small">Prices for this exchange do not load by themselves. You enter them now and then.</p>}
         </div>
@@ -104,9 +116,9 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
             {field("ticker", "Ticker", undefined, { autoCapitalize: "characters", spellCheck: false, placeholder: "AAPL…" })}
             {!existing && field("name", "Name", undefined, { placeholder: "Apple…" })}
           </div>
-          {!existing && <Pick name="kind" label="Kind" options={KINDS} value={d.kind} onChange={change("kind")} />}
+          {!existing && <Pick name="kind" label="Kind" options={KINDS} value={d.kind} onChange={change("kind")} art={(v) => <KindArt kind={v as "stock" | "etf"} />} />}
         </div>}
-          <button type="button" className="primary" onClick={() => setGoTo({ page: 1 })}>Next</button>
+        <div className="golden"><a className="button quiet" href={back}>Cancel</a><button type="button" className="primary" onClick={() => setGoTo({ page: 1 })}>Next</button></div>
         </>
         <>
         <div className="panel">
@@ -121,10 +133,9 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
             {field("date", "Date", undefined, { type: "date", max: today })}
           </div>
         </div>
-        <button className="primary" disabled={busy}>{busy ? "Checking ticker…" : `Save ${{ buy: "purchase", sell: "sale", dividend: "dividend", split: "split", fee: "fee" }[d.type]}`}</button>
+        <div className="golden"><button type="button" className="quiet" onClick={() => setGoTo({ page: 0 })}>Back</button><button className="primary" disabled={busy}>{busy ? "Checking ticker…" : `Save ${NOUN[d.type]}`}</button></div>
         </>
       </Deck>
       </form>
-    </div>
   );
 }

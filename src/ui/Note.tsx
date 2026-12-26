@@ -23,8 +23,8 @@ export function Note({ h, light, index }: { h: Holding; light: string; index: nu
   });
   return (
     <li ref={ref}>
-      <a className="note" href={`#/holding/${encodeURIComponent(i.id)}`} style={{ minHeight: height }}>
-        <Engraving glyph={sign[i.currency]} light={light} size={1} x={0.8} gap={4.4} fade="left" />
+      <a className="card note" href={`#/holding/${encodeURIComponent(i.id)}`} style={{ minHeight: height }}>
+        <Engraving glyph={sign[i.currency]} light={light} size={1} x={0.809} gap={4.4} fade="left" />
         <span className="who"><span><b translate="no">{i.ticker}</b>{h.weight !== null && ` ${pct(h.weight)}`}</span><span>{i.name}</span></span>
         <span className="worth">
           <b>{cash(h.value)}</b>

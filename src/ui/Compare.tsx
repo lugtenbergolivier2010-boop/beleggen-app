@@ -15,7 +15,7 @@ export function Compare({ state, today }: { state: State; today: string }) {
   return (
     <Deck id="compare" mark="%" names={["The score", "Over time"]}>
       <>
-        <NoteHead glyph="%" height={196} size={0.6}>
+        <NoteHead glyph="%" size={0.52}>
           <h1>You against the world</h1>
           <p>The same money, on the same days, in a fund that follows the whole world.</p>
         </NoteHead>

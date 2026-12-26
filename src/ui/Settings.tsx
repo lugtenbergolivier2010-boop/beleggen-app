@@ -59,13 +59,12 @@ export function Settings({ state, today }: { state: State; today: string }) {
     try { setIncoming(parseUserData(await f.text())); } catch (e) { setIncoming(null); setSaid((e as Error).message); }
   };
   return (
-    <div className="soft">
       <Deck id="settings" mark="$" names={["Price keys", "Backup"]} head={<>
-      <NoteHead glyph="$" height={124}>
+      <NoteHead glyph="$" shape="low">
         <h1>Settings</h1>
         <p>Price keys and your backup</p>
       </NoteHead>
-      <p role="status" className={said ? "notice said" : ""}>{said}</p></>}>
+      <p role="status" className={said ? "notice" : ""}>{said}</p></>}>
       <>
       <section className="panel" aria-label="Price keys">
         <p className="small">US prices need one free key. Make an account, copy the key and paste it here. It stays on this phone and goes only to that site.</p>
@@ -94,6 +93,5 @@ export function Settings({ state, today }: { state: State; today: string }) {
       </section>
       </>
       </Deck>
-    </div>
   );
 }

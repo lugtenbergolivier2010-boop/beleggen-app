@@ -2,7 +2,8 @@ import type { Portfolio } from "../calc/portfolio";
 import { latest, usMarketOpen } from "../calc/time";
 import { refresh } from "../data/live";
 import type { State } from "../data/store";
-import { Chart } from "./Chart";
+import { useState } from "react";
+import { Chart, Spark } from "./Chart";
 import { Engraving } from "./Engraving";
 import { Big } from "./Big";
 import { Coins } from "./Coins";
@@ -28,13 +29,18 @@ function Notices({ p, state }: { p: Portfolio; state: State }) {
   );
 }
 
+const Stat = ({ name, gain, part }: { name: string; gain: number | null; part: number | null }) => (
+  <p className="stat"><span>{name}</span><b className={direction(gain)}>{signedCash(gain)}</b><span className={direction(gain)}>{signedPct(part)}</span></p>
+);
+
 export function Home({ p, state, today }: { p: Portfolio; state: State; today: string }) {
   const { views } = useViews(state, today);
+  const [goTo, setGoTo] = useState<{ page: number }>();
   if (state.user.txs.length === 0) return (
     <section className="start">
-      <Engraving alive glyph="€" fade="bottom" />
-      <h1>Add your first purchase</h1>
-      <p>Enter what you bought, how many shares and the price you paid.</p>
+      <div className="card art"><Engraving alive glyph="€" size={0.9} x={0.618} y={0.36} fade="bottom" />
+        <h1>Add your first purchase</h1>
+        <p>Enter what you bought, how many shares and the price you paid.</p></div>
       <a className="button" href="#/add">Add purchase</a>
       <p className="small">It stays on this phone. Have a backup? <a href="#/settings">Restore it</a></p>
       <Disclaimer />
@@ -45,15 +51,24 @@ export function Home({ p, state, today }: { p: Portfolio; state: State; today: s
   const live = p.open.some((h) => h.instrument.market === "US" && h.price && h.price.source !== "Entered by you");
   const lights = Object.fromEntries(Object.keys(state.user.instruments).map((id) => [id, lightOf(state.user, id)]));
   const last = views.day?.moments.at(-1), moved = last ? last.main - last.other : 0;
+  const recent = views.month;
   return (
-    <Deck id="home" names={["Today", "Growth", "Notes", "Coins", "Result"]}>
-      <div className="total">
-        <Engraving alive glyph="€" y={0.47} fade="bottom" />
-        <h1>Your money today</h1>
-        <Big value={p.value} />
-        {p.value !== null && <p className={`gain ${direction(p.unrealized)}`}>{signedCash(p.unrealized)} <span>({signedPct(p.gainPct)})</span> <small>on what you own</small></p>}
-        {last && <p className={`gain ${direction(moved)}`}>{signedCash(moved)} <span>({signedPct(moved / last.money)})</span> <small>{last.at.slice(0, 10) === today ? "today" : `on ${when(last.at.slice(0, 10))}`}</small></p>}
-        <Notices p={p} state={state} />
+    <Deck id="home" names={["Today", "Growth", "Notes", "Coins", "Result"]} go={goTo}>
+      <div className="today">
+        <section className="card hero">
+          <Engraving alive glyph="€" size={0.86} x={0.618} y={0.382} fade="bottom" />
+          <h1>Your money today</h1>
+          <Big value={p.value} />
+        </section>
+        <div className="below">
+          <div className="stats">
+            {p.value !== null && <Stat name="On what you own" gain={p.unrealized} part={p.gainPct} />}
+            {last && <Stat name={last.at.slice(0, 10) === today ? "Today" : `On ${when(last.at.slice(0, 10))}`} gain={moved} part={moved / last.money} />}
+          </div>
+          <Notices p={p} state={state} />
+          {recent && <button type="button" className="glance" onClick={() => setGoTo({ page: 1 })}>
+            <span>{recent.fresh ? "Since your first purchase" : "The past month"}</span><Spark view={recent} w={306} h={55} /></button>}
+        </div>
       </div>
       <Chart title="Your money over time" kind="money" views={views} txs={state.user.txs} empty={whyEmpty(state, us)} missing={whyMissing(state, views, us)} />
       <>
@@ -66,8 +81,8 @@ export function Home({ p, state, today }: { p: Portfolio; state: State; today: s
       </>
       <Coins open={p.open} lights={lights} />
       <>
-        <div className="note result">
-          <Engraving alive glyph={p.gain < 0 ? "−" : "+"} light={p.gain < 0 ? BAD : GOOD} below size={1.35} x={0.8} fade="left" />
+        <div className="card result">
+          <Engraving alive glyph={p.gain < 0 ? "−" : "+"} light={p.gain < 0 ? BAD : GOOD} size={1.2} x={0.809} fade="left" />
           <h2 className="who">Total result</h2><span className={`worth ${direction(p.gain)}`}><b>{signedCash(p.gain)}</b></span>
         </div>
         <dl className="lines">
