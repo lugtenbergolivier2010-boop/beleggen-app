@@ -66,7 +66,7 @@ export function Home({ p, state, today }: { p: Portfolio; state: State; today: s
     <Deck id="home" names={["Today", "Growth", "Notes", "Coins", "Result"]} go={goTo}>
       <div className="today">
         <section className="card hero">
-          <Engraving alive glyph="€" above size={0.84} fade="bottom" />
+          <Engraving alive glyph="€" above size={0.8} fade="bottom" />
           <h1>Your money today</h1>
           <Big value={p.value} />
         </section>
