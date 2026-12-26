@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BENCHMARK, closeSeries, fundPrice, minuteSeries, type Series } from "../src/calc/series";
 import { closeTime, minuteOf } from "../src/calc/time";
-import { dealsIn, priceSeries, RANGES, rise, riseAt, viewOf, type Range, type View } from "../src/calc/view";
+import { dealsIn, priceSeries, RANGES, rise, riseAt, viewOf, viewsOf, type Range, type View } from "../src/calc/view";
 import type { MarketData, Price, Tape } from "../src/types";
 import { eur, market, tx, usd, user } from "./helpers";
 
@@ -130,6 +130,14 @@ describe("within the day", () => {
     const first = viewOf(s, none, "week")!;
     expect(gain(first)).toBeCloseTo(4);
     expect(first.moments).toHaveLength(1 + 90 / 5); // so far it is only a day, which is drawn as finely as one
+  });
+  it("shows the first day in every longer range too", () => {
+    const u1 = user([tx({ instrumentId: usd.id, date: "2027-01-08", price: 125 })]);
+    const v = viewsOf(minuteSeries(u1, m, "2027-01-08"), closeSeries(u1, m, "2027-01-08"));
+    for (const r of ["week", "month", "year", "all"] as const) expect(gain(v[r])).toBeCloseTo(4);
+    const older = viewsOf(minute, close);
+    expect(older.month!.moments).toEqual(see("month").moments); // with closes, those are used
+    expect(viewsOf(none, closeSeries(u1, m, "2027-01-08")).all).toBeNull();
   });
   it("draws nothing within the day while the prices of a share are missing", () => {
     const more = user([...u.txs, tx({ instrumentId: "BBB.US", date: "2027-01-05", price: 10 })]);

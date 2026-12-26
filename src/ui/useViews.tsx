@@ -11,10 +11,10 @@ export function useViews({ user, market }: State, today: string, fund = false): 
   }, [user, market, today, fund]);
 }
 
-/** What to do or to wait for while there is no chart at all. */
-export function whyEmpty(state: State, us: boolean): ReactNode {
-  if (us && !state.keys.twelve) return <>Charts need a free price key. <a href="#/settings">Add it in Settings</a></>;
-  return us ? "The chart starts with the first prices after your purchase." : "The chart starts once you have entered prices for two days.";
+/** What to do or to wait for while there is nothing to show at all. */
+export function whyEmpty(state: State, us: boolean, what = "The chart"): ReactNode {
+  if (us && !state.keys.twelve) return <>{what} needs a free Twelve Data key. <a href="#/settings">Open settings</a></>;
+  return us ? `${what} starts with the first prices after your purchase.` : `${what} starts once you have entered prices for two days.`;
 }
 
 /** Why hours and days are not there yet, in one line, or nothing when they are. */

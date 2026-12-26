@@ -97,8 +97,12 @@ export function viewOf(minute: Series, close: Series, range: Range, fund?: (p: P
 }
 
 export type Views = Record<Range, View | null>;
-export const viewsOf = (minute: Series, close: Series, fund?: (p: Point, last: boolean) => number | null): Views =>
-  Object.fromEntries(RANGES.map((r) => [r, viewOf(minute, close, r, fund)])) as Views;
+export function viewsOf(minute: Series, close: Series, fund?: (p: Point, last: boolean) => number | null): Views {
+  const views = Object.fromEntries(RANGES.map((r) => [r, viewOf(minute, close, r, fund)])) as Views;
+  // On the first day there is no close yet. All there is since the first purchase then fits in every longer range.
+  if (views.week?.fresh) for (const r of ["month", "year", "all"] as const) views[r] ??= views.week;
+  return views;
+}
 
 const still = (at: string, x: number, value: number): Point => ({ at, x, value, inflow: 0, outflow: 0 });
 

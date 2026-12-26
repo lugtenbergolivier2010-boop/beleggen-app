@@ -5,6 +5,7 @@ A small app for an iPhone home screen that follows one person's stocks and ETFs 
 - **Your transactions and price keys stay in the browser's storage on the phone.** Nothing personal belongs in this public repository.
 - Price sites see only the ticker, your key for that site and your IP address.
 - Deleting the app from the phone deletes the data. Save a backup under Settings. Keys are not in the backup.
+- The phone keeps the app itself too, so it opens without a connection and shows the last known prices. `offline.js` does this. A new version is used as soon as there is a connection.
 
 ## Develop
 
