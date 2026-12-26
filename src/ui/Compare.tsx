@@ -15,7 +15,7 @@ export function Compare({ state, today }: { state: State; today: string }) {
   const twr = timeWeightedReturn(points);
   const why = state.keys.twelve && points.length > 1 ? "The world fund has no prices yet." : whyEmpty(state, true, "The comparison");
   return (
-    <Deck id="compare" mark="%" names={["The score", "Over time"]} go={goTo}>
+    <Deck id="compare" names={["The score", "Over time"]} go={goTo}>
       <>
         <NoteHead glyph="%" size={0.38} y={0.66}>
           <h1>You against the world</h1>

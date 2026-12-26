@@ -103,7 +103,7 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
 
   return (
       <form ref={form} className="entry" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <Deck id={`entry ${visit}`} mark={mark} names={["What", "How much"]} go={goTo} head={
+      <Deck id={`entry ${visit}`} names={["What", "How much"]} go={goTo} head={
       <header className={`preview ${sent ? "sent" : ""}`} style={{ "--full": full } as CSSProperties}>
         <Bill mark="€" className="left" /><Bill mark={mark} aqua className="right" />
         <div className="card receipt">

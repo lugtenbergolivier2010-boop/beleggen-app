@@ -50,7 +50,7 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
   // Only when no price comes in by itself.
   const asks = h.qty > 0 && (!us || !h.price || h.flags.includes("old price") || h.price.source === "Entered by you");
   return (
-    <Deck id={`holding ${i.id}`} mark={sign[i.currency]} names={["The note", "Price", "Transactions", ...(asks ? ["Enter price"] : [])]}>
+    <Deck id={`holding ${i.id}`} names={["The note", "Price", "Transactions", ...(asks ? ["Enter price"] : [])]}>
       <>
       <NoteHead light={light} glyph={sign[i.currency]} size={0.72} y={0.382}>
         <a className="back" href="#/">Portfolio</a>

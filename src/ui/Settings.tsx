@@ -59,7 +59,7 @@ export function Settings({ state, today }: { state: State; today: string }) {
     try { setIncoming(parseUserData(await f.text())); } catch (e) { setIncoming(null); setSaid((e as Error).message); }
   };
   return (
-      <Deck id="settings" mark="$" names={["Price keys", "Backup"]} head={<>
+      <Deck id="settings" names={["Price keys", "Backup"]} head={<>
       <NoteHead glyph="$" shape="low">
         <h1>Settings</h1>
         <p>Price keys and your backup</p>
