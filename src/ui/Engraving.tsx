@@ -1,0 +1,178 @@
+import { useEffect, useRef } from "react";
+import { still } from "./motion";
+import { relief, type Relief } from "./relief";
+
+export interface Ink { color: string; share: number }
+interface Props {
+  glyph: string;
+  inks: Ink[];
+  height: number;
+  /** Size of the sign in px, and its centre as a part of the width and height. */
+  size: number;
+  x?: number;
+  y?: number;
+  gap?: number;
+  /** Lines dissolve towards this side, where text sits. */
+  fade?: "bottom" | "left";
+  /** Sways with scrolling, gives way under a finger and ripples after a tap. */
+  alive?: boolean;
+  /** Sends a ripple out from the sign each time this changes. */
+  beat?: string;
+}
+
+interface Cloth {
+  phase: number; rise: number; sway: number;
+  finger: { x: number; y: number; press: number };
+  ripples: { x: number; y: number; age: number }[];
+}
+
+/** Left of this part of the width nothing is drawn when fading left. */
+const GONE = 0.3;
+
+/** How far the cloth is pushed up at a point by the finger and by ripples. */
+function push(c: Cloth, x: number, y: number): number {
+  let up = 0;
+  if (Math.abs(c.finger.press) > 0.01) {
+    const r2 = (x - c.finger.x) ** 2 + (y - c.finger.y) ** 2;
+    up += 30 * c.finger.press * Math.exp(-r2 / 5200);
+  }
+  for (const r of c.ripples) {
+    const d = Math.hypot(x - r.x, y - r.y) - 330 * r.age;
+    if (Math.abs(d) < 90) up += 13 * Math.exp(-2.1 * r.age - (d / 38) ** 2) * Math.cos(d / 11);
+  }
+  return up;
+}
+
+function draw(el: HTMLCanvasElement, p: Props, at: Relief, width: number, c: Cloth) {
+  const g = el.getContext("2d")!;
+  const dpr = el.width / width, gap = p.gap ?? 6;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, width, p.height);
+  const total = p.inks.reduce((s, i) => s + i.share, 0) || 1;
+  const rows = Math.ceil(p.height / gap) + 6;
+  const moving = c.ripples.length > 0 || Math.abs(c.finger.press) > 0.01;
+  for (let r = -3; r < rows; r++) {
+    const base = r * gap;
+    let left = ((r + 3.5) / (rows + 3)) * total;
+    g.fillStyle = (p.inks.find((i) => (left -= i.share) <= 0) ?? p.inks.at(-1)!).color;
+    const top: number[] = [], bottom: number[] = [], xs: number[] = [];
+    for (let x = -4; x <= width + 4; x += 3) {
+      const a = x / 58 + base / 41 + c.phase, b = x / 31 - base / 23 - c.phase * 1.6;
+      const y = base + (7 + c.sway) * Math.sin(a) + (4 + c.sway * 0.5) * Math.sin(b);
+      if (p.fade === "left" && x < width * GONE) continue;
+      const high = gap * 1.5 * c.rise;
+      const lift = at.hill(x, y) * high;
+      const bump = moving ? push(c, x, y) : 0;
+      // Room to the next line, so thick lines never run into each other.
+      const room = 1 + (7 / 41) * Math.cos(a) - (4 / 23) * Math.cos(b) + (lift - at.hill(x, y + gap) * high + (moving ? bump - push(c, x, y + gap) : 0)) / gap;
+      const half = (0.32 + at.edge(x, y - lift * 0.4) * c.rise * gap * 0.36 * Math.min(1.25, Math.max(0.3, room)) + Math.min(1.2, Math.abs(bump) * 0.04));
+      xs.push(x); top.push(y - lift - bump - half); bottom.push(y - lift - bump + half);
+    }
+    g.beginPath();
+    for (let i = 0; i < xs.length; i++) g.lineTo(xs[i]!, top[i]!);
+    for (let i = xs.length - 1; i >= 0; i--) g.lineTo(xs[i]!, bottom[i]!);
+    g.fill();
+  }
+  if (!p.fade) return;
+  const mist = p.fade === "left" ? g.createLinearGradient(width * 0.86, 0, width * GONE, 0) : g.createLinearGradient(0, p.height * 0.5, 0, p.height);
+  // Eased like light falling off, so no edge is visible.
+  for (let i = 0; i <= 8; i++) mist.addColorStop(i / 8, `rgb(0 0 0 / ${(0.5 + 0.5 * Math.cos((Math.PI * i) / 8)).toFixed(3)})`);
+  g.globalCompositeOperation = "destination-in";
+  g.fillStyle = mist;
+  g.fillRect(0, 0, width, p.height);
+  g.globalCompositeOperation = "source-over";
+}
+
+/** A currency sign drawn only with fine lines, the way banknotes are engraved. */
+export function Engraving(p: Props) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const cloth = useRef<Cloth>({ phase: 0.6, rise: 0, sway: 0, finger: { x: 0, y: 0, press: 0 }, ripples: [] });
+  const wake = useRef(() => {});
+  const key = JSON.stringify({ ...p, beat: undefined });
+
+  useEffect(() => {
+    const el = ref.current!, c = cloth.current, calm = still() || !p.alive;
+    let frame = 0, gone = false, at: Relief | null = null, width = 0, before = 0;
+    let swaySpeed = 0, pressSpeed = 0, down = false, scrolled = scrollY;
+    if (calm) c.rise = 1;
+
+    const step = (now: number) => {
+      frame = 0;
+      if (!at || gone) return;
+      const dt = Math.min(0.032, (now - before) / 1000 || 0.016);
+      before = now;
+      if (!calm) {
+        c.rise += (1 - c.rise) * Math.min(1, dt * 4.2);
+        if (c.rise > 0.997) c.rise = 1;
+        // Springs: the cloth swings after a scroll, and comes back up after a finger.
+        swaySpeed += (-90 * c.sway - 5 * swaySpeed) * dt;
+        c.sway += swaySpeed * dt;
+        pressSpeed += (260 * ((down ? 1 : 0) - c.finger.press) - 13 * pressSpeed) * dt;
+        c.finger.press += pressSpeed * dt;
+        c.phase = 0.6 + scrollY / 150 + (1 - c.rise) * 1.6;
+        for (const r of c.ripples) r.age += dt;
+        c.ripples = c.ripples.filter((r) => r.age < 2);
+      }
+      draw(el, p, at, width, c);
+      const busy = !calm && (c.rise < 1 || down || c.ripples.length > 0
+        || Math.abs(c.sway) + Math.abs(swaySpeed) > 0.05 || Math.abs(c.finger.press) + Math.abs(pressSpeed) > 0.02);
+      if (busy) ask();
+    };
+    const ask = () => { if (!frame) { if (performance.now() - before > 100) before = 0; frame = requestAnimationFrame(step); } };
+    wake.current = ask;
+    const size = () => {
+      width = el.clientWidth;
+      if (!width) return;
+      const dpr = Math.min(3, devicePixelRatio);
+      el.width = Math.round(width * dpr);
+      el.height = Math.round(p.height * dpr);
+      at = relief(p.glyph, p.size, width, p.height, p.x ?? 0.5, p.y ?? 0.5);
+      draw(el, p, at, width, c);
+      ask();
+    };
+    const onScroll = () => {
+      swaySpeed += Math.max(-60, Math.min(60, (scrollY - scrolled) * 2.2));
+      scrolled = scrollY;
+      if (scrollY < p.height + 80) ask();
+    };
+    const place = (e: PointerEvent) => {
+      const box = el.getBoundingClientRect();
+      c.finger.x = e.clientX - box.left;
+      c.finger.y = e.clientY - box.top;
+    };
+    const onDown = (e: PointerEvent) => { place(e); down = true; c.ripples = [...c.ripples.slice(-3), { x: c.finger.x, y: c.finger.y, age: 0 }]; ask(); };
+    const onMove = (e: PointerEvent) => { if (down || e.pointerType === "mouse") { place(e); down = true; ask(); } };
+    const onUp = () => { down = false; ask(); };
+
+    const watch = new ResizeObserver(size);
+    void document.fonts.load('800 100px "Archivo Variable"', p.glyph).catch(() => []).then(() => { if (!gone) watch.observe(el); });
+    if (!calm) {
+      addEventListener("scroll", onScroll, { passive: true });
+      el.addEventListener("pointerdown", onDown);
+      el.addEventListener("pointermove", onMove);
+      for (const t of ["pointerup", "pointercancel", "pointerleave"] as const) el.addEventListener(t, onUp);
+    }
+    return () => {
+      gone = true;
+      cancelAnimationFrame(frame);
+      watch.disconnect();
+      removeEventListener("scroll", onScroll);
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointermove", onMove);
+      for (const t of ["pointerup", "pointercancel", "pointerleave"] as const) el.removeEventListener(t, onUp);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    if (still() || !p.alive) return;
+    const c = cloth.current, w = ref.current!.clientWidth;
+    c.ripples = [...c.ripples.slice(-2), { x: w * (p.x ?? 0.5), y: p.height * (p.y ?? 0.5), age: 0 }];
+    wake.current();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.beat]);
+
+  return <canvas ref={ref} className={p.alive ? "engraving alive" : "engraving"} style={{ height: p.height }} aria-hidden="true" />;
+}

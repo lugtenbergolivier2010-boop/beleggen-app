@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { Holding } from "../calc/portfolio";
 import { parseNumber } from "../calc/number";
 import { firstOversold, inOrder } from "../calc/position";
 import { patchUser, type State } from "../data/store";
 import type { Tx } from "../types";
 import { go } from "./App";
+import { NoteHead } from "./NoteHead";
+import { Big } from "./Big";
+import { noteColor, sign } from "./notes";
 import { cash, count, day, direction, moment, pct, sentence, signedCash, signedPct } from "./format";
 
 const describe = (t: Tx, c: Holding["instrument"]["currency"]): string => ({
@@ -35,13 +38,15 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
 
   return (
     <>
-      <a className="back" href="#/">Portfolio</a>
-      <h1>{i.name}</h1>
-      <p className="lead"><span translate="no">{i.id}</span>, {i.kind === "etf" ? "ETF" : "stock"}</p>
-      {h.qty > 0 && <>
-        <p className="value">{cash(h.value)}</p>
-        <p className={`gain ${direction(h.unrealized)}`}>{signedCash(h.unrealized)} <span>({signedPct(h.gainPct)})</span></p>
-      </>}
+      <NoteHead color={noteColor(state.user, i.id)} glyph={sign[i.currency]} height={470}>
+        <a className="back" href="#/">Portfolio</a>
+        <h1>{i.name}</h1>
+        <p><span translate="no">{i.id}</span>, {i.kind === "etf" ? "ETF" : "stock"}</p>
+        {h.qty > 0 && <>
+          <Big value={h.value} />
+          <p className="move">{signedCash(h.unrealized)} ({signedPct(h.gainPct)})</p>
+        </>}
+      </NoteHead>
       {h.flags.length > 0 && <p className="notice">{sentence(h.flags)}</p>}
       <dl className="lines">
         {h.qty > 0 && <>
@@ -68,15 +73,15 @@ export function HoldingPage({ h, state, today }: { h: Holding; state: State; tod
               : <button type="button" className="text" onClick={() => { setAsking(t.id); setError(""); }} aria-label={`Delete: ${describe(t, i.currency)}`}>Delete…</button>}
           </li>))}</ul>
       </section>
-      {h.qty > 0 && <section>
+      {h.qty > 0 && <section className="soft" style={{ "--note": noteColor(state.user, i.id) } as CSSProperties}><div className="panel">
         <h2>Enter today’s price</h2>
         <p className="small">{i.market === "US" ? "Only needed when no price loads." : "There is no free price source for this exchange. Copy the price from your broker, once a month is enough."}</p>
         <form onSubmit={(e) => { e.preventDefault(); savePrice(); }}>
           <label>Price per share in {i.currency}
             <input name="manual-price" inputMode="decimal" autoComplete="off" value={price} onChange={(e) => setPrice(e.target.value)} /></label>
-          <button>Save price</button>
+          <button className="primary">Save price</button>
         </form>
-      </section>}
+      </div></section>}
     </>
   );
 }

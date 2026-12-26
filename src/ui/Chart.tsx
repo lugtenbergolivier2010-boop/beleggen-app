@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { cash, day } from "./format";
+import { useEnter } from "./motion";
 
-export interface ChartPoint { date: string; main: number; other: number }
-interface Props { points: ChartPoint[]; title: string; main: string; other: string; stepped?: boolean }
+export interface ChartPoint { date: string; main: number; parts: Record<string, number>; other: number }
+interface Props { points: ChartPoint[]; colors: Record<string, string>; title: string; main: string; other: string; stepped?: boolean }
 
-const H = 216, TOP = 12, BOTTOM = 28;
+const H = 232, TOP = 8, BOTTOM = 26, PITCH = 5;
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
@@ -17,52 +18,58 @@ function useWidth() {
   return [ref, w] as const;
 }
 
-/** Two lines with the gap filled: green where the first is higher, red where it is lower. A range input on top handles touch, mouse and keyboard. */
-export function Chart({ points, title, main, other, stepped }: Props) {
+/** At most `max` points, always with the last one. */
+const thin = (points: ChartPoint[], max: number) => {
+  const every = Math.ceil(points.length / Math.max(1, max));
+  return points.filter((_, n) => (points.length - 1 - n) % every === 0);
+};
+
+/** One stacked bar a day in the colours of the notes, from zero, with a white line for the comparison. */
+export function Chart({ points, colors, title, main, other, stepped }: Props) {
   const [ref, w] = useWidth();
   const [at, setAt] = useState<number | null>(null);
-  const last = points.length - 1;
+  const shown = thin(points, Math.floor((w || 390) / PITCH));
+  // Bars grow from left to right while the chart is scrolled into view.
+  useEnter(ref, 0.45, (p) => ref.current!.style.setProperty("--p", String(p)));
+  const last = shown.length - 1;
   const i = Math.min(at ?? last, last);
-  const p = points[i]!;
-  const all = points.flatMap((q) => [q.main, q.other]);
-  const lo = Math.min(...all), hi = Math.max(...all);
-  const pad = (hi - lo || hi * 0.1 || 1) * 0.12;
-  const min = Math.max(0, lo - pad), max = hi + pad;
-  const x = (n: number) => 1 + (n / last) * (w - 2);
-  const y = (v: number) => TOP + (1 - (v - min) / (max - min)) * (H - TOP - BOTTOM);
-  const line = (f: (q: ChartPoint) => number, step = false) =>
-    points.map((q, n) => (n === 0 ? `M${x(0)},${y(f(q))}` : step ? `H${x(n)}V${y(f(q))}` : `L${x(n)},${y(f(q))}`)).join("");
-  const under = line((q) => q.other, stepped);
-  const over = line((q) => q.main);
+  const p = shown[i]!;
+  const top = Math.max(...shown.map((q) => Math.max(q.main, q.other))) * 1.04;
+  const slot = w / shown.length, bar = Math.max(1.5, Math.min(slot * 0.64, slot - 1.5));
+  const y = (v: number) => TOP + (1 - v / top) * (H - TOP - BOTTOM);
+  const line = shown.map((q, n) => stepped
+    ? `${n === 0 ? "M0," : "V"}${y(q.other)}H${(n + 1) * slot}`
+    : `${n === 0 ? "M" : "L"}${(n + 0.5) * slot},${y(q.other)}`).join("");
 
   return (
     <figure className="chart">
       <figcaption>
         <h2>{title}</h2>
-        <dl className="readout" aria-live="off">
+        <dl className="readout">
+          <div><dt><i className="key bars" />{main}</dt><dd>{cash(p.main)}</dd></div>
+          <div><dt><i className="key line" />{other}</dt><dd>{cash(p.other)}</dd></div>
           <div className="when"><dt className="hidden">Date</dt><dd>{day(p.date)}</dd></div>
-          <div><dt><i className="key main" />{main}</dt><dd>{cash(p.main)}</dd></div>
-          <div><dt><i className="key other" />{other}</dt><dd>{cash(p.other)}</dd></div>
         </dl>
       </figcaption>
       <div className="plot" ref={ref}>
         {w > 0 && (
           <svg width={w} height={H} aria-hidden="true">
-            <clipPath id="over-other"><path d={`${under}V0H${x(0)}Z`} /></clipPath>
-            <clipPath id="over-main"><path d={`${over}V0H${x(0)}Z`} /></clipPath>
-            <path className="gap up" clipPath="url(#over-other)" d={`${over}V${H - BOTTOM}H${x(0)}Z`} />
-            <path className="gap down" clipPath="url(#over-main)" d={`${under}V${H - BOTTOM}H${x(0)}Z`} />
-            <line className="axis" x1="0" x2={w} y1={H - BOTTOM} y2={H - BOTTOM} />
-            <path className="other" d={under} />
-            <path className="main" d={over} />
-            <line className="cursor" x1={x(i)} x2={x(i)} y1={TOP} y2={H - BOTTOM} />
-            <rect x={Math.min(w - 10, Math.max(1, x(i) - 5))} y={y(p.main) - 5} width="9" height="9" />
-            <text x="16" y={H - 8}>{day(points[0]!.date)}</text>
-            <text x={w / 2} y={H - 8} textAnchor="middle">Bottom = {cash(min)}</text>
-            <text x={w - 16} y={H - 8} textAnchor="end">{day(points[last]!.date)}</text>
+            {shown.map((q, n) => {
+              let sum = 0;
+              return <g key={q.date} opacity={at === null || n === i ? 1 : 0.42}
+                style={{ transform: `scaleY(clamp(0, var(--p) * 2 - ${(n / shown.length).toFixed(3)}, 1))` }}>
+                {Object.keys(colors).filter((id) => q.parts[id]).map((id) => {
+                  const from = y(sum), to = y(sum += q.parts[id]!);
+                  return <rect key={id} x={n * slot + (slot - bar) / 2} y={to} width={bar} height={from - to} fill={colors[id]} />;
+                })}
+              </g>;
+            })}
+            <path className="edge" pathLength={1} d={line} /><path className="other" pathLength={1} d={line} />
+            <text x="20" y={H - 6}>{day(shown[0]!.date)}</text>
+            <text x={w - 20} y={H - 6} textAnchor="end">{day(shown[last]!.date)}</text>
           </svg>
         )}
-        <input type="range" min={0} max={last} value={i} onChange={(e) => setAt(Number(e.target.value))}
+        <input type="range" min={0} max={last} value={i} onChange={(e) => setAt(Number(e.target.value))} onBlur={() => setAt(null)}
           aria-label={`${title}, pick a date`}
           aria-valuetext={`${day(p.date)}: ${main} ${cash(p.main)}, ${other} ${cash(p.other)}`} />
       </div>

@@ -29,6 +29,10 @@ When a source fails, the last stored price stays with its date. A holding withou
 - Weekday counting ignores market holidays.
 - Cash at the broker is not followed: money counts from the moment something is bought.
 
+## Look
+
+The screens borrow from banknotes: `Engraving.tsx` draws a currency sign with fine lines only, each holding is a note in its own colour whose height follows its share, and `Coins.tsx` shows the portfolio as a pile. Everything stands still when the phone asks for reduced motion.
+
 ## Layout
 
 `src/calc` holds pure calculations, `src/data` sources and storage, `src/ui` display. Formulas are in `FORMULAS.md`.

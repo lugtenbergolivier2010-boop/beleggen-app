@@ -1,6 +1,8 @@
 import { compare, timeWeightedReturn, valueSeries } from "../calc/series";
 import type { State } from "../data/store";
 import { Chart } from "./Chart";
+import { NoteHead } from "./NoteHead";
+import { noteColor } from "./notes";
 import { cash, direction, signedCash, signedPct } from "./format";
 
 export function Compare({ state, today }: { state: State; today: string }) {
@@ -8,15 +10,18 @@ export function Compare({ state, today }: { state: State; today: string }) {
   const c = compare(points, state.market);
   const end = c?.at(-1);
   const twr = timeWeightedReturn(points);
+  const colors = Object.fromEntries(Object.keys(state.user.instruments).map((id) => [id, noteColor(state.user, id)]));
   return (
     <>
-      <h1>You and the world market</h1>
-      <p className="lead">What if you had put the same money, on the same days, in a fund that follows the whole world?</p>
+      <NoteHead color="#FF8CC6" glyph="%" height={400}>
+        <h1>You and the world market</h1>
+        <p>What if you had put the same money, on the same days, in a fund that follows the whole world?</p>
+      </NoteHead>
       {!c || c.length < 2 || !end
         ? <p className="empty">{points.length < 2 ? "This needs prices for at least two days."
           : "The world fund has no prices yet. They load with your free Twelve Data key."}</p>
         : <>
-          <Chart title="Same money, two routes" main="Yours" other="World fund" points={c.map((q) => ({ date: q.date, main: q.value, other: q.benchmark }))} />
+          <Chart title="Same money, two routes" main="Yours" other="World fund" colors={colors} points={c.map((q) => ({ date: q.date, main: q.value, parts: q.parts, other: q.benchmark }))} />
           <dl className="lines">
             <div><dt>Your portfolio</dt><dd>{cash(end.value)}</dd></div>
             <div><dt>World fund</dt><dd>{cash(end.benchmark)}</dd></div>

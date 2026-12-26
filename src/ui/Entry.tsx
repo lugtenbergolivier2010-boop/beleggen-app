@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { amount, check, currencyOf, idOf, needsPrice, needsQty, type Draft, type Errors } from "../calc/entry";
 import { valueOn } from "../calc/time";
 import { refresh } from "../data/live";
@@ -6,9 +6,24 @@ import { SourceError, usQuote } from "../data/sources";
 import { patchUser, type State } from "../data/store";
 import type { TxType } from "../types";
 import { go } from "./App";
-import { cash, rate } from "./format";
+import { NoteHead } from "./NoteHead";
+import { cash, count, rate } from "./format";
+import { noteColor, sign } from "./notes";
 
-const TYPES: [TxType, string][] = [["buy", "Purchase"], ["sell", "Sale"], ["dividend", "Dividend"], ["split", "Share split"], ["fee", "Fee"]];
+const TYPES: [TxType, string][] = [["buy", "Buy"], ["sell", "Sell"], ["dividend", "Dividend"], ["split", "Split"], ["fee", "Fee"]];
+
+const MARKETS = [["US", "$ US"], ["AS", "€ Amsterdam"], ["XETRA", "€ Xetra"]] as const;
+const KINDS = [["stock", "Stock"], ["etf", "ETF"]] as const;
+
+function Pick({ name, label, options, value, onChange }:
+  { name: string; label: string; options: readonly (readonly [string, string])[]; value: string; onChange: (e: { target: { value: string } }) => void }) {
+  return (
+    <fieldset><legend>{label}</legend>
+      <div className="pick">{options.map(([v, text]) => (
+        <label key={v}><input type="radio" name={name} value={v} checked={v === value} onChange={onChange} /><span>{text}</span></label>))}</div>
+    </fieldset>
+  );
+}
 
 export function Entry({ state, instrumentId, today }: { state: State; instrumentId: string; today: string }) {
   const known = state.user.instruments[instrumentId];
@@ -48,8 +63,10 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
     go("");
   };
 
-  const field = (k: keyof Draft, label: string, hint?: string, extra: object = {}): ReactNode => (
-    <label>{label}{hint && <small>{hint}</small>}
+  const color = noteColor(state.user, now.instrument.id);
+  const field = (k: keyof Draft, label: string, hint?: string, extra: object = {}, mark?: string): ReactNode => (
+    <label className={mark && "marked"}>{label}{hint && <small>{hint}</small>}
+      {mark && <i aria-hidden="true">{mark}</i>}
       <input name={k} autoComplete="off" value={filled[k]} onChange={change(k)} aria-invalid={!!shown[k]} aria-describedby={shown[k] ? `${k}-error` : undefined} {...extra} />
       {shown[k] && <span className="error" id={`${k}-error`}>{shown[k]}</span>}</label>
   );
@@ -57,35 +74,35 @@ export function Entry({ state, instrumentId, today }: { state: State; instrument
   const money = usd ? "in dollars" : "in euros";
 
   return (
-    <>
-      <a className="back" href={known ? `#/holding/${encodeURIComponent(known.id)}` : "#/"}>Cancel</a>
-      <h1>{known ? known.name : "Add transaction"}</h1>
+    <div className="soft" style={{ "--note": color } as CSSProperties}>
+      <NoteHead className="blank" color={color} glyph={usd ? "$" : "€"} height={250} beside beat={`${now.instrument.ticker} ${total} ${d.type}`}>
+        <a className="back" href={known ? `#/holding/${encodeURIComponent(known.id)}` : "#/"}>Cancel</a>
+        <h1>{now.instrument.ticker || "New note"}</h1>
+        <p aria-live="polite">{d.type === "split" ? "Changes your shares, not your money" : <><b className="paid">{total === null ? `${sign.EUR} …` : cash(total)}</b>
+          {d.type === "sell" || d.type === "dividend" ? "received" : "paid"}{needsQty(d.type) && now.tx.qty > 0 && now.tx.price > 0 && ` for ${count(now.tx.qty)} × ${cash(now.tx.price, now.instrument.currency)}`}</>}</p>
+      </NoteHead>
       <form ref={form} noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
-        <label>What happened
-          <select name="type" value={d.type} onChange={change("type")}>{TYPES.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>
-        {!known && <>
+        <div className="panel">
+          <Pick name="type" label="What happened" options={TYPES} value={d.type} onChange={change("type")} />
+          {!known && <Pick name="market" label="Where it trades" options={MARKETS} value={d.market} onChange={change("market")} />}
+          {!known && d.market !== "US" && <p className="small">Prices for this exchange do not load by themselves. You enter them now and then.</p>}
+        </div>
+        {!known && <div className="panel">
           <div className="pair">
             {field("ticker", "Ticker", undefined, { autoCapitalize: "characters", spellCheck: false, placeholder: "AAPL…" })}
-            <label>Exchange
-              <select name="market" value={d.market} onChange={change("market")}>
-                <option value="US">United States</option><option value="AS">Amsterdam</option><option value="XETRA">Xetra, Germany</option></select></label>
+            {!existing && field("name", "Name", undefined, { placeholder: "Apple…" })}
           </div>
-          {d.market !== "US" && <p className="small">Prices for this exchange do not load by themselves. You enter them now and then.</p>}
-          {!existing && <div className="pair">
-            {field("name", "Name", undefined, { placeholder: "Apple…" })}
-            <label>Kind<select name="kind" value={d.kind} onChange={change("kind")}><option value="stock">Stock</option><option value="etf">ETF</option></select></label>
-          </div>}
-        </>}
-        <div className="pair">
+          {!existing && <Pick name="kind" label="Kind" options={KINDS} value={d.kind} onChange={change("kind")} />}
+        </div>}
+        <div className="panel">
+          {needsQty(d.type) && field("qty", d.type === "split" ? "New shares for each old one" : "How many shares", undefined, { ...number, placeholder: "0.5…" }, "×")}
+          {needsPrice(d.type) && field("price", d.type === "dividend" ? `Amount received, ${money}` : `Price per share, ${money}`, d.type === "dividend" ? "After tax, as your broker shows it" : undefined, { ...number, placeholder: "0.00…" }, usd ? "$" : "€")}
+          {needsPrice(d.type) && usd && field("fx", "Dollars for one euro", ecb && !d.fx ? "Filled in with the ECB rate. Your broker’s rate is more exact" : state.busy && !d.fx ? "Looking up the ECB rate…" : "Your broker shows this rate on the receipt", number, "$")}
+          {d.type !== "split" && field("fee", "Fee, in euros", d.type === "fee" ? undefined : "Leave empty if there was none", { ...number, placeholder: "0.00…" }, "€")}
           {field("date", "Date", undefined, { type: "date", max: today })}
-          {needsQty(d.type) && field("qty", d.type === "split" ? "New shares per old one" : "Shares", undefined, number)}
         </div>
-        {needsPrice(d.type) && field("price", d.type === "dividend" ? `Amount received, ${money}` : `Price per share, ${money}`, d.type === "dividend" ? "After tax, as your broker shows it" : undefined, number)}
-        {needsPrice(d.type) && usd && field("fx", "Dollars for one euro", ecb && !d.fx ? "Filled in with the ECB rate. Your broker’s rate is more exact" : "Your broker shows this rate on the receipt", number)}
-        {d.type !== "split" && field("fee", "Fee, in euros", d.type === "fee" ? undefined : "Leave empty if there was none", number)}
-        {d.type !== "split" && <p className="outcome" aria-live="polite"><span>{d.type === "sell" || d.type === "dividend" ? "You received" : "You paid"}</span><b>{cash(total)}</b></p>}
-        <button className="primary" disabled={busy}>{busy ? "Checking ticker…" : `Save ${TYPES.find(([v]) => v === d.type)![1].toLowerCase()}`}</button>
+        <button className="primary" disabled={busy}>{busy ? "Checking ticker…" : `Save ${{ buy: "purchase", sell: "sale", dividend: "dividend", split: "split", fee: "fee" }[d.type]}`}</button>
       </form>
-    </>
+    </div>
   );
 }

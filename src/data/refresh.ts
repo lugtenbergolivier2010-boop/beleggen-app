@@ -57,10 +57,12 @@ export async function refreshDaily(user: UserData, m: MarketData, keys: Keys, to
   const problems = new Set<string>();
   const from = startFor(user, today);
   const done = stamp(from, today);
+  // A year of rates at least, so the form can fill one in for an older purchase.
+  const ratesFrom = [from, addDays(today, -365)].sort()[0]!;
 
   if (m.fetched.ECB !== done) {
     try {
-      const rates = await usdPerEur(since(m.usdPerEur, from));
+      const rates = await usdPerEur(since(m.usdPerEur, ratesFrom));
       patch((x) => ({ ...x, usdPerEur: { ...x.usdPerEur, ...rates }, fetched: { ...x.fetched, ECB: done } }));
     } catch (e) { problems.add(message(e)); }
   }

@@ -12,7 +12,7 @@ import { Settings } from "./Settings";
 const here = () => location.hash.replace(/^#\/?/, "");
 export const go = (path: string) => { location.hash = `#/${path}`; };
 
-const TABS = [["", "Portfolio"], ["compare", "Compare"], ["settings", "Settings"]] as const;
+const TABS = [["", "€", "Portfolio"], ["add", "+", "Add"], ["compare", "%", "Compare"], ["settings", "$", "Settings"]] as const;
 
 export function App() {
   const state = useStore();
@@ -40,12 +40,12 @@ export function App() {
           : <Home p={p} state={state} today={today} />}
         <footer>For personal use. Not investment advice. Investing carries risk and you may lose your capital.</footer>
       </main>
-      <nav aria-label="Main">
-        {TABS.map(([to, name]) => {
-          const active = to === page || (to === "" && (page === "holding" || page === "add"));
-          return <a key={to} href={`#/${to}`} aria-current={active ? "page" : undefined}>{name}</a>;
+      {page !== "add" && <nav aria-label="Main">
+        {TABS.map(([to, mark, name]) => {
+          const active = to === page || (to === "" && page === "holding");
+          return <a key={to} href={`#/${to}`} aria-current={active ? "page" : undefined}><b aria-hidden="true">{mark}</b>{name}</a>;
         })}
-      </nav>
+      </nav>}
     </>
   );
 }

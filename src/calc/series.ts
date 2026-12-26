@@ -12,6 +12,8 @@ const TYPED_DAYS = 31;
 export interface Point {
   date: string;
   value: number;
+  /** Value per instrument, adds up to `value`. */
+  parts: Record<string, number>;
   /** Remaining cost of what was owned that day. */
   cost: number;
   /** Money put in and taken out since the previous point. */
@@ -50,15 +52,19 @@ export function valueSeries(user: UserData, market: MarketData, today: string): 
     if (now && (now.missing.length > 0 || now.value === null)) continue;
     let value: number | null = now ? now.value : 0;
     let cost = 0;
+    const parts: Record<string, number> = {};
+    for (const h of now?.open ?? []) parts[h.instrument.id] = h.value!;
     for (const [id, p] of held) {
       cost += p.cost;
       if (now || p.qty === 0 || value === null) continue;
       const close = valueOn(market.history[id], day) ?? valueOn(user.manual[id], day, TYPED_DAYS);
       const fx = user.instruments[id]?.currency === "USD" ? valueOn(market.usdPerEur, day) : 1;
-      value = close === null || fx === null ? null : value + (p.qty * close) / fx;
+      if (close === null || fx === null) { value = null; continue; }
+      parts[id] = (p.qty * close) / fx;
+      value += parts[id];
     }
     if (value === null) continue;
-    points.push({ date: day, value, cost, inflow, outflow });
+    points.push({ date: day, value, parts, cost, inflow, outflow });
     inflow = outflow = 0;
   }
   return points;
@@ -75,7 +81,7 @@ export function timeWeightedReturn(points: Point[]): number | null {
   return counted === 0 ? null : factor - 1;
 }
 
-export interface Comparison { date: string; value: number; benchmark: number }
+export interface Comparison { date: string; value: number; parts: Record<string, number>; benchmark: number }
 
 /** The same money on the same days in the world fund instead. Null when a price is missing on a day money moved. */
 export function compare(points: Point[], market: MarketData): Comparison[] | null {
@@ -90,7 +96,7 @@ export function compare(points: Point[], market: MarketData): Comparison[] | nul
     }
     const price = close / fx;
     units = Math.max(0, units + (p.inflow - p.outflow) / price);
-    out.push({ date: p.date, value: p.value, benchmark: units * price });
+    out.push({ date: p.date, value: p.value, parts: p.parts, benchmark: units * price });
   }
   return out;
 }

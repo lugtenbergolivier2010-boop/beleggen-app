@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { parseUserData } from "../data/backup";
 import { refresh } from "../data/live";
 import { set, type State } from "../data/store";
 import type { UserData } from "../types";
+import { NoteHead } from "./NoteHead";
 
 async function saveBackup(user: UserData, today: string): Promise<string> {
   const file = new File([JSON.stringify(user, null, 1)], `holdings-${today}.backup.json`, { type: "application/json" });
@@ -34,10 +35,13 @@ export function Settings({ state, today }: { state: State; today: string }) {
     try { setIncoming(parseUserData(await f.text())); } catch (e) { setIncoming(null); setSaid((e as Error).message); }
   };
   return (
-    <>
-      <h1>Settings</h1>
+    <div className="soft" style={{ "--note": "#35D0C6" } as CSSProperties}>
+      <NoteHead color="#35D0C6" glyph="$" height={220} beside>
+        <h1>Settings</h1>
+        <p>Price keys and your backup</p>
+      </NoteHead>
       <p role="status" className={said ? "notice" : ""}>{said}</p>
-      <section>
+      <section className="panel">
         <h2>Price keys</h2>
         <p className="small">Free accounts at both sites give you a key. Keys stay on this phone and are sent only to the site they belong to. They are not in your backup.</p>
         <form onSubmit={(e) => { e.preventDefault(); saveKeys(); }}>
@@ -48,7 +52,7 @@ export function Settings({ state, today }: { state: State; today: string }) {
           <button className="primary">Save keys</button>
         </form>
       </section>
-      <section>
+      <section className="panel">
         <h2>Backup</h2>
         <p className="small">Your transactions exist only on this phone. Save a backup after each purchase, for example in iCloud Drive.</p>
         <div className="actions">
@@ -64,6 +68,6 @@ export function Settings({ state, today }: { state: State; today: string }) {
             <button type="button" onClick={() => setIncoming(null)}>Keep current</button>
           </div></div>}
       </section>
-    </>
+    </div>
   );
 }

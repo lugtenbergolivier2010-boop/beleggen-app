@@ -40,6 +40,7 @@ describe("sources", () => {
     const go = (u = own) => refreshDaily(u, m, keys, "2027-01-09", (f) => { m = f(m); });
     expect(await go()).toEqual([]);
     expect(urls).toHaveLength(3);
+    expect(urls[0]).toContain("startPeriod=2026-01-09");
     expect(urls[1]).toContain("start_date=2027-01-08");
     expect(m.history[usd.id]).toEqual({ "2027-01-04": 59, "2027-01-08": 61.5 });
     await go();

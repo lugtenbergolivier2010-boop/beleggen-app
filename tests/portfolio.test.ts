@@ -43,6 +43,7 @@ describe("value over time", () => {
   it("a deposit is not a return", () => {
     const points = valueSeries(user(txs), market({ history }), "2027-01-07");
     expect(points.map((p) => p.value)).toEqual([100, 110, 1100, 1210]);
+    expect(points.map((p) => p.parts[eur.id])).toEqual([100, 110, 1100, 1210]);
     expect(timeWeightedReturn(points)).toBeCloseTo(0.21);
   });
   it("a dividend and a fee do count", () => {
